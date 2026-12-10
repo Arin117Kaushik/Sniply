@@ -24,15 +24,15 @@ Paste a link, drag the two handles over the part you want, press **Download clip
 
 | | Computer | Android phone |
 |---|---|---|
-| System | Windows 10 or 11, macOS 11 or newer, or 64-bit Linux | Android 7.0 or newer, 64-bit (arm64) recommended |
+| System | Windows 10 or 11, macOS 11 or newer, or 64-bit Linux | Android 7.0 or newer (ARM phones, which is nearly all of them) |
 | Memory | 4 GB RAM | 3 GB RAM |
 | Processor | Any 64-bit dual-core. A faster one encodes clips faster | Any. A 30 second 1080p clip takes about a minute on a mid-range phone |
-| Free space | About 300 MB for Python, yt-dlp and ffmpeg, plus room for your files | About 1.2 GB for Termux and its packages, plus room for your files |
-| Software | Python 3.9+, yt-dlp, ffmpeg from 2025 or newer, Node.js or Deno (yt-dlp uses it to read YouTube) | Termux, installed by the setup line below. It pulls in everything else |
-| Browser | Chrome, Edge or Brave for the app window. Any browser works as a normal tab | The Sniply app (a small APK, see below) |
+| Free space | About 300 MB for Python, yt-dlp and ffmpeg, plus room for your files | About 400 MB once the app has unpacked itself, plus room for your files |
+| Software | Python 3.9+, yt-dlp, ffmpeg from 2025 or newer, Node.js or Deno (yt-dlp uses it to read YouTube) | Nothing. The app carries its own Python, yt-dlp and ffmpeg |
+| Browser | Chrome, Edge or Brave for the app window. Any browser works as a normal tab | Not needed |
 | Internet | Needed for every download | Needed for every download |
 
-Tested on a Windows 11 laptop (Ryzen 5 7235HS, 12 GB RAM) and a OnePlus Nord 4 on Android 16. The minimums above come from what Python, ffmpeg and Termux need, not from testing on low-end hardware.
+Tested on a Windows 11 laptop (Ryzen 5 7235HS, 12 GB RAM) and a OnePlus Nord 4 on Android 16. The minimums above come from what Python and ffmpeg need, not from testing on low-end hardware.
 
 ## Why this exists
 
@@ -164,16 +164,11 @@ The page is one HTML file in `web/` with no build step and no dependencies. The 
 
 ## On an Android phone
 
-Sniply runs on the phone itself, no computer needed, inside the free [Termux](https://termux.dev) app.
+Sniply is a normal Android app. It carries everything it needs inside, so there is nothing else to install.
 
-1. Install **Termux** from [F-Droid](https://f-droid.org/packages/com.termux/) or [GitHub](https://github.com/termux/termux-app/releases). The Play Store version is outdated.
-2. Open Termux, paste this and press Enter. It takes a few minutes the first time.
-   ```bash
-   curl -fsSL https://raw.githubusercontent.com/Arin117Kaushik/ytclip/main/termux-setup.sh | bash
-   ```
-3. Tap **Allow** when Android asks to let Termux access your files.
-4. Install the **Sniply** app: download `Sniply.apk` from [Releases](https://github.com/Arin117Kaushik/ytclip/releases/latest) on the phone and open it.
-5. Open Sniply and tap **Allow** when it asks to run commands in Termux. That is how the app starts the downloader in the background.
+1. On the phone, open [Releases](https://github.com/Arin117Kaushik/ytclip/releases/latest) and download `Sniply.apk`.
+2. Open the downloaded file. Android asks once to allow installing apps from your browser or Files app: allow it, then tap **Install**.
+3. Open **Sniply**. The very first start takes about half a minute while it unpacks itself.
 
 Then use it like any app:
 
@@ -182,15 +177,17 @@ Then use it like any app:
 | App icon | Open **Sniply** from your home screen or app drawer |
 | Share | In YouTube or Instagram, tap **Share**, then **Sniply**. It opens with the link filled in |
 
-Termux has to stay installed, but you never need to open it. The app starts it in the background.
+Files save straight into the phone's **Downloads** folder and show up in the gallery. Keep the app open while a clip downloads.
 
-Files save straight into the phone's **Downloads** folder. Keep the app open while a clip downloads.
+A phone encodes slower than a computer: a 30 second 1080p clip takes about a minute, and mp3s take seconds. Choose 720p when you are in a hurry.
 
-A phone encodes slower than a computer: a 30 second 1080p clip took about a minute in testing, and mp3s take seconds. Choose 720p when you are in a hurry.
+Sniply is not on the Play Store, which does not allow YouTube downloaders, so Android may warn that the app is from an unknown source. That warning is about where it came from, not about anything in it. The code is all in this repository.
 
-To build the app yourself: `python android/build.py` (needs the Android SDK and a JDK, no Gradle).
+Sniply updates yt-dlp by itself once a day. To update the app, install the newer `Sniply.apk` over the old one.
 
-Run the install line again any time to update. Sniply also updates yt-dlp by itself once a day.
+To build the app yourself: install Android Studio, then run `gradlew assembleRelease` in the `android` folder. It uses [youtubedl-android](https://github.com/yausername/youtubedl-android) for the bundled Python, yt-dlp, ffmpeg and QuickJS, and runs the same `app.py` as the computer version.
+
+**Prefer Termux?** If you already use [Termux](https://termux.dev), this installs the command line version there: `curl -fsSL https://raw.githubusercontent.com/Arin117Kaushik/ytclip/main/termux-setup.sh | bash`, then run `ytclip`.
 
 ## How it works
 

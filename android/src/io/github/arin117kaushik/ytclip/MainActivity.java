@@ -1,8 +1,10 @@
 package io.github.arin117kaushik.ytclip;
 
+import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.res.AssetManager;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
@@ -14,18 +16,26 @@ import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import com.yausername.ffmpeg.FFmpeg;
+import com.yausername.youtubedl_android.YoutubeDL;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * The ytclip page in an app window. The page is served by ytclip running inside Termux,
- * which this app starts in the background, so Termux itself never has to be opened.
+ * The Sniply page in an app window. The page is served by app.py, which this app runs on the
+ * Python, yt-dlp and ffmpeg it carries inside (from youtubedl-android). Nothing else to install.
  */
 public class MainActivity extends Activity {
-    static final String HOME = "http://127.0.0.1:8765/";
-    static final String TERMUX = "com.termux";
-    static final String PERMISSION = "com.termux.permission.RUN_COMMAND";
-    static final int WAIT_TRIES = 60;  // about 45 seconds; the first start after a reboot is the slow one
+    // Not 8765: that one belongs to the Termux version, which may still be running on the same phone.
+    static final String HOME = "http://127.0.0.1:8770/";
+    static final int WAIT_TRIES = 80;  // about a minute; the very first start unpacks Python
+    static Process server;  // one per app process, survives the window being recreated
 
     final Handler handler = new Handler(Looper.getMainLooper());
     WebView web;
@@ -57,16 +67,11 @@ public class MainActivity extends Activity {
         });
         setContentView(web);
         readShare(getIntent());
-
-        if (!termuxInstalled()) {
-            show("Sniply needs the Termux app.",
-                 "Install Termux from F-Droid, open it and run the setup line from the README, then open Sniply again.");
-        } else if (checkSelfPermission(PERMISSION) == PackageManager.PERMISSION_GRANTED) {
-            startServer();
-        } else {
-            show("One more step", "Allow Sniply to run commands in Termux. That is how it starts the downloader.");
-            requestPermissions(new String[] {PERMISSION}, 1);
+        if (Build.VERSION.SDK_INT <= 29
+                && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[] {Manifest.permission.WRITE_EXTERNAL_STORAGE}, 1);
         }
+        start();
     }
 
     @Override
@@ -74,17 +79,8 @@ public class MainActivity extends Activity {
         super.onNewIntent(intent);
         setIntent(intent);
         readShare(intent);
-        if (checkSelfPermission(PERMISSION) == PackageManager.PERMISSION_GRANTED) startServer();
-    }
-
-    @Override
-    public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
-        if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) {
-            startServer();
-        } else {
-            show("Sniply cannot start",
-                 "It needs permission to run commands in Termux. Allow it in Settings, Apps, Sniply, Permissions.");
-        }
+        tries = 0;
+        web.loadUrl(target);
     }
 
     @Override
@@ -93,7 +89,7 @@ public class MainActivity extends Activity {
         else super.onBackPressed();
     }
 
-    /** A link shared from YouTube becomes ?url=... on the page, which fills it in. */
+    /** A link shared from YouTube or Instagram becomes ?url=... on the page, which fills it in. */
     void readShare(Intent intent) {
         target = HOME;
         if (intent == null || !Intent.ACTION_SEND.equals(intent.getAction())) return;
@@ -102,50 +98,90 @@ public class MainActivity extends Activity {
         if (link.find()) target = HOME + "?url=" + Uri.encode(link.group());
     }
 
-    boolean termuxInstalled() {
-        try {
-            getPackageManager().getPackageInfo(TERMUX, 0);
-            return true;
-        } catch (PackageManager.NameNotFoundException e) {
-            return false;
-        }
-    }
-
-    /** Asks Termux to run "ytclip --no-browser". If it is already running, the second copy just exits. */
-    void startServer() {
-        Intent run = new Intent("com.termux.RUN_COMMAND");
-        run.setClassName(TERMUX, "com.termux.app.RunCommandService");
-        run.putExtra("com.termux.RUN_COMMAND_PATH", "/data/data/com.termux/files/usr/bin/ytclip");
-        run.putExtra("com.termux.RUN_COMMAND_ARGUMENTS", new String[] {"--no-browser"});
-        run.putExtra("com.termux.RUN_COMMAND_BACKGROUND", true);
-        try {
-            // Termux is usually asleep, and Android only lets a sleeping app's service start in the foreground.
-            if (Build.VERSION.SDK_INT >= 26) startForegroundService(run);
-            else startService(run);
-        } catch (RuntimeException e) {
-            show("Could not reach Termux", e.getMessage());
+    void start() {
+        if (alive(server)) {
+            web.loadUrl(target);
             return;
         }
-        tries = 0;
-        web.loadUrl(target);
+        show("Getting Sniply ready", "The first start takes about half a minute.");
+        new Thread(() -> {
+            try {
+                startServer();
+                handler.post(() -> { tries = 0; web.loadUrl(target); });
+            } catch (Exception e) {
+                handler.post(() -> show("Sniply could not start", String.valueOf(e)));
+            }
+        }).start();
+    }
+
+    /** Unpacks the bundled programs (first start only), then runs app.py on the bundled Python. */
+    void startServer() throws Exception {
+        YoutubeDL.getInstance().init(getApplication());
+        FFmpeg.getInstance().init(getApplication());
+        File code = new File(getFilesDir(), "sniply");
+        copyAssets(getAssets(), "sniply", code);  // every start, so an update always runs the new code
+
+        String bin = getApplicationInfo().nativeLibraryDir;
+        File packages = new File(getNoBackupFilesDir(), "youtubedl-android/packages");
+        String python = new File(packages, "python/usr").getPath();
+        ProcessBuilder pb = new ProcessBuilder(bin + "/libpython.so", new File(code, "sniply_android.py").getPath(),
+                "--no-browser", "--port", "8770");
+        Map<String, String> env = pb.environment();
+        // The same environment youtubedl-android gives yt-dlp.
+        env.put("LD_LIBRARY_PATH", python + "/lib:" + packages + "/ffmpeg/usr/lib");
+        env.put("SSL_CERT_FILE", python + "/etc/tls/cert.pem");
+        env.put("PYTHONHOME", python);
+        env.put("HOME", getFilesDir().getPath());
+        env.put("TMPDIR", getCacheDir().getPath());
+        env.put("SNIPLY_BIN", bin);
+        env.put("SNIPLY_YTDLP", new File(getNoBackupFilesDir(), "youtubedl-android/yt-dlp/yt-dlp").getPath());
+        pb.redirectErrorStream(true);
+        pb.redirectOutput(new File(getFilesDir(), "server.log"));
+        server = pb.start();
+    }
+
+    static void copyAssets(AssetManager assets, String from, File to) throws IOException {
+        String[] names = assets.list(from);
+        if (names == null || names.length == 0) {  // a file
+            to.getParentFile().mkdirs();
+            try (InputStream in = assets.open(from); OutputStream out = new FileOutputStream(to)) {
+                byte[] buf = new byte[65536];
+                for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
+            }
+            return;
+        }
+        for (String name : names) copyAssets(assets, from + "/" + name, new File(to, name));
     }
 
     void waitForServer() {
         tries += 1;
-        if (tries > WAIT_TRIES) {
-            show("Sniply did not start",
-                 "Open Termux and run the setup line again (it turns on the setting this app needs), then reopen Sniply.");
+        if (server != null && !alive(server)) {
+            show("Sniply stopped", "Close the app fully and open it again.");
             return;
         }
-        show("Starting Sniply...", "");
+        if (tries > WAIT_TRIES) {
+            show("Sniply is taking too long", "Close the app fully and open it again.");
+            return;
+        }
+        show("Getting Sniply ready", "The first start takes about half a minute.");
         handler.postDelayed(() -> web.loadUrl(target), 750);
+    }
+
+    static boolean alive(Process p) {  // Process.isAlive() needs Android 8
+        if (p == null) return false;
+        try {
+            p.exitValue();
+            return false;
+        } catch (IllegalThreadStateException running) {
+            return true;
+        }
     }
 
     void show(String title, String detail) {
         web.loadDataWithBaseURL(null,
             "<meta name=viewport content='width=device-width'>"
             + "<body style='background:#000;color:#fff;font:16px/1.5 sans-serif;padding:24px'>"
-            + "<h2>" + Html.escapeHtml(title) + "</h2><p style='color:#b3b3b3'>" + Html.escapeHtml(detail) + "</p>",
+            + "<h2>" + Html.escapeHtml(title) + "</h2><p style='color:#a1a7b0'>" + Html.escapeHtml(detail) + "</p>",
             "text/html", "utf-8", null);
     }
 }
