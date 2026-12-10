@@ -25,6 +25,7 @@ from urllib.parse import quote, urlsplit
 from urllib.request import urlopen
 
 import clip
+import insta
 
 PAGE = Path(__file__).with_name("web") / "index.html"
 INFO_MAX_AGE = 30 * 60  # stream addresses expire after a few hours, so reuse them only briefly
@@ -71,12 +72,12 @@ def get_info(url, res):
     cached = INFO.get((url, res))
     if cached and time.time() - cached[0] < INFO_MAX_AGE:
         return cached[1]
-    info = clip.lookup(url, res)
+    info = insta.post(url) if insta.is_instagram(url) else clip.lookup(url, res)
     INFO[(url, res)] = (time.time(), info)
     return info
 
 
-def run_job(job, url, start, end, res, mode, dest):
+def run_job(job, url, start, end, res, mode, dest, picks):
     def say(text):
         job.update(step=text.strip(), percent=0)
         job["log"].append(text.strip())  # so a failed route can be diagnosed from /api/job/<id>
@@ -88,11 +89,15 @@ def run_job(job, url, start, end, res, mode, dest):
         # Kept in the cache on success, so more clips from the same video cost no new lookup.
         cached = INFO.get((url, res))
         fresh = cached[1] if cached and time.time() - cached[0] < INFO_MAX_AGE else None
-        if start is None:
-            made = clip.whole_video(url, res, dest, say, tick, fresh, mode)
+        if insta.is_instagram(url):
+            say("Saving from Instagram")
+            made = insta.save(url, fresh or get_info(url, res), picks, dest, mode, tick)
+        elif start is None:
+            made = [clip.whole_video(url, res, dest, say, tick, fresh, mode)]
         else:
-            made = clip.make_clip(url, start, end, res, dest, say, tick, fresh, mode)
-        job.update(state="done", path=made, name=made.name, percent=100)
+            made = [clip.make_clip(url, start, end, res, dest, say, tick, fresh, mode)]
+        name = made[0].name if len(made) == 1 else f"{len(made)} files"
+        job.update(state="done", paths=made, name=name, percent=100)
     except Exception as err:  # a job must always end in "done" or "error", or the page waits forever
         INFO.pop((url, res), None)
         job.update(state="error", error=str(err) or type(err).__name__)
@@ -133,19 +138,26 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.allowed():
             return self.send_json({"error": "Not allowed"}, 403)
-        parts = self.path.split("?")[0].strip("/").split("/")
+        path, _, query = self.path.partition("?")
+        parts = path.strip("/").split("/")
         if parts == [""]:
             return self.send_body(PAGE.read_bytes(), "text/html; charset=utf-8")
         job = JOBS.get(parts[-1]) if len(parts) == 3 and parts[0] == "api" else None
         if job and parts[1] == "job":
-            return self.send_json({k: job[k] for k in ("state", "step", "percent", "error", "name", "log", "saved")})
+            return self.send_json({**{k: job[k] for k in ("state", "step", "percent", "error", "name", "log", "saved")},
+                                   "files": [p.name for p in job["paths"]]})
         if job and parts[1] == "file" and job["state"] == "done":
+            n = int(query[2:]) if query.startswith("n=") and query[2:].isdigit() else 0
+            if not 0 <= n < len(job["paths"]):
+                return self.send_json({"error": "Not found"}, 404)
+            file = job["paths"][n]
+            kinds = {".mp3": "audio/mpeg", ".jpg": "image/jpeg"}
             self.send_response(200)
-            self.send_header("Content-Type", "audio/mpeg" if job["name"].endswith(".mp3") else "video/mp4")
-            self.send_header("Content-Length", str(job["path"].stat().st_size))
-            self.send_header("Content-Disposition", f"attachment; filename*=UTF-8''{quote(job['name'])}")
+            self.send_header("Content-Type", kinds.get(file.suffix, "video/mp4"))
+            self.send_header("Content-Length", str(file.stat().st_size))
+            self.send_header("Content-Disposition", f"attachment; filename*=UTF-8''{quote(file.name)}")
             self.end_headers()
-            with job["path"].open("rb") as f:
+            with file.open("rb") as f:
                 return shutil.copyfileobj(f, self.wfile)
         self.send_json({"error": "Not found"}, 404)
 
@@ -165,7 +177,10 @@ class Handler(BaseHTTPRequestHandler):
             url, res = str(ask["url"]).strip(), int(ask.get("res", 1080))
             if self.path == "/api/info":
                 info = get_info(url, res)
-                return self.send_json({"title": info["title"], "duration": info.get("duration"),
+                if insta.is_instagram(url):
+                    return self.send_json({"site": "instagram", "title": info["title"],
+                                           "items": [{"kind": i["kind"], "thumb": i["thumb"]} for i in info["items"]]})
+                return self.send_json({"site": "video", "title": info["title"], "duration": info.get("duration"),
                                        "thumbnail": info.get("thumbnail"), "name": clip.safe_name(info["title"])})
             if self.path == "/api/frame":
                 return self.send_body(clip.frame(get_info(url, res), float(ask["at"])), "image/jpeg")
@@ -177,9 +192,11 @@ class Handler(BaseHTTPRequestHandler):
                 if not ask.get("whole"):
                     start, end = clip.parse_time(str(ask["start"])), clip.parse_time(str(ask["end"]))
                 job = {"id": uuid.uuid4().hex, "state": "working", "step": "Starting...",
-                       "percent": 0, "error": "", "name": "", "path": None, "log": [], "saved": local}
+                       "percent": 0, "error": "", "name": "", "paths": [], "log": [], "saved": local}
+                picks = [int(i) for i in ask.get("picks") or [0]]
                 JOBS[job["id"]] = job
-                threading.Thread(target=run_job, args=(job, url, start, end, res, mode, save_folder() if local else WORK / job["id"]), daemon=True).start()
+                dest = save_folder() if local else WORK / job["id"]
+                threading.Thread(target=run_job, args=(job, url, start, end, res, mode, dest, picks), daemon=True).start()
                 return self.send_json({"job": job["id"]})
             self.send_json({"error": "Not found"}, 404)
         except (clip.Unfixable, RuntimeError, argparse.ArgumentTypeError) as err:

@@ -4,161 +4,249 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#000000">
 <title>ytclip</title>
 <style>
+  /* Tokens from the Netflix DESIGN.md: black canvas, dark panels, red only on the main button. */
   :root {
-    --black: #000000;
+    --black: #000;
     --panel: #181818;
-    --field: #161616;
-    --white: #ffffff;
+    --field: #141414;
+    --raised: #2a2a2a;
+    --white: #fff;
     --muted: #b3b3b3;
-    --border: #333333;
-    --field-border: #666666;
+    --border: #333;
+    --field-border: #5a5a5a;
     --red: #e50914;
     --red-hover: #c11119;
     --error: #ff8a80;
+    --ok: #7ee2a8;
+    --ease: cubic-bezier(.2, .8, .2, 1);
+    --fast: 180ms;
+    --slow: 320ms;
     color-scheme: dark;
   }
   * { box-sizing: border-box; }
-  body {
-    margin: 0;
-    background: var(--black);
-    color: var(--white);
-    font: 16px/1.5 "Helvetica Neue", Arial, sans-serif;
+  body { margin: 0; background: var(--black); color: var(--white); font: 16px/1.5 "Helvetica Neue", Arial, sans-serif; -webkit-tap-highlight-color: transparent; }
+  main { max-width: 620px; margin: 0 auto; padding: clamp(24px, 6vw, 56px) 16px 48px; }
+  h1 { margin: 0 0 6px; font-size: clamp(28px, 7vw, 38px); line-height: 1.1; letter-spacing: -0.01em; }
+  .lede { margin: 0 0 28px; color: var(--muted); }
+  form { display: grid; }
+  form > * + * { margin-top: 20px; }
+  .label, legend { display: block; margin: 0 0 6px; padding: 0; font-size: 13px; font-weight: 600; color: var(--muted); }
+  fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+  .icon { width: 20px; height: 20px; flex: none; }
+  :focus-visible { outline: 2px solid var(--white); outline-offset: 2px; }
+
+  /* Link box with a paste button inside it */
+  .linkbox { position: relative; }
+  .linkbox input { padding-right: 60px; }
+  input {
+    width: 100%; min-height: 56px; padding: 16px;
+    background: var(--field); color: var(--white);
+    border: 1px solid var(--field-border); border-radius: 6px; font: inherit;
+    transition: border-color var(--fast);
   }
-  main {
-    max-width: 600px;
-    margin: 0 auto;
-    padding: clamp(24px, 6vw, 64px) clamp(16px, 4vw, 24px) 48px;
-  }
-  h1 {
-    margin: 0 0 8px;
-    font-size: clamp(28px, 7vw, 40px);
-    font-weight: 700;
-    line-height: 1.1;
-    letter-spacing: -0.01em;
-  }
-  .lede { margin: 0 0 32px; color: var(--muted); }
-  form { display: grid; gap: 16px; }
-  label, legend { display: block; margin-bottom: 4px; padding: 0; font-size: 13px; font-weight: 600; letter-spacing: 0.02em; }
-  input, select {
-    width: 100%;
-    min-height: 56px;
-    padding: 16px;
-    background: var(--field);
-    color: var(--white);
-    border: 1px solid var(--field-border);
-    border-radius: 4px;
-    font: inherit;
-  }
+  input:hover { border-color: #8c8c8c; }
   input::placeholder { color: #8c8c8c; }
-  input:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible {
-    outline: 2px solid var(--white);
-    outline-offset: 2px;
+  .iconbtn {
+    position: absolute; right: 6px; top: 6px; width: 44px; height: 44px;
+    display: grid; place-items: center; border: 0; border-radius: 6px;
+    background: transparent; color: var(--muted); cursor: pointer;
+    transition: background var(--fast), color var(--fast);
   }
-  .check { display: flex; align-items: center; gap: 12px; min-height: 48px; margin: 0; font-size: 16px; font-weight: 400; cursor: pointer; }
-  .check input { width: 22px; height: 22px; min-height: 0; padding: 0; flex: none; accent-color: var(--white); }
-  .pair { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+  .iconbtn:hover { background: var(--raised); color: var(--white); }
 
-  button {
-    min-height: 48px;
-    padding: 0 24px;
-    background: var(--red);
-    color: var(--white);
-    border: none;
-    border-radius: 4px;
-    font: 600 18px/1 "Helvetica Neue", Arial, sans-serif;
-    cursor: pointer;
+  /* What the link turned out to be */
+  .source { display: flex; align-items: center; gap: 8px; min-height: 24px; margin: 8px 0 0; color: var(--muted); font-size: 14px; }
+  .source.bad { color: var(--error); }
+  .spin { animation: spin 0.9s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Sections that open and close smoothly. Closed ones are inert, so the keyboard skips them. */
+  /* A closed section also drops its space above, so it leaves no hole. */
+  .reveal { display: grid; grid-template-rows: minmax(0, 0fr); opacity: 0; transition: grid-template-rows var(--slow) var(--ease), opacity var(--slow) var(--ease), margin var(--slow) var(--ease); }
+  .reveal.open { grid-template-rows: minmax(0, 1fr); opacity: 1; }
+  .reveal:not(.open) { margin-top: 0; }
+  .reveal > div { min-height: 0; overflow: hidden; display: grid; gap: 20px; }
+  .reveal.open > div { overflow: visible; }
+
+  .card { display: grid; grid-template-columns: 148px 1fr; gap: 16px; align-items: center; padding: 12px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; }
+  .card img { width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 4px; display: block; background: var(--field); }
+  .card h2 { margin: 0 0 2px; font-size: 16px; line-height: 1.3; overflow-wrap: anywhere; }
+  .card p { margin: 0; color: var(--muted); font-size: 14px; }
+  @media (max-width: 400px) { .card { grid-template-columns: 96px 1fr; } }
+
+  /* Segmented toggles: real radio buttons, with a white block that slides to the chosen one. */
+  .seg { position: relative; display: grid; grid-auto-columns: 1fr; grid-auto-flow: column; padding: 4px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; isolation: isolate; }
+  .seg::before {
+    content: ""; position: absolute; z-index: -1; top: 4px; bottom: 4px; left: 4px;
+    width: calc((100% - 8px) / var(--n, 2)); border-radius: 5px; background: var(--white);
+    transform: translateX(calc(var(--i, 0) * 100%)); transition: transform var(--slow) var(--ease);
   }
-  button:hover { background: var(--red-hover); }
-  button:active { background: #99161d; }
-  button:disabled { background: #6d6d6e; cursor: default; }
-  button.second { min-height: 44px; padding: 0 16px; background: rgba(109, 109, 110, 0.7); font-size: 15px; }
-  button.second:hover { background: rgba(109, 109, 110, 0.5); }
-  button.second:active { background: rgba(109, 109, 110, 0.35); }
+  .seg label { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 8px; border-radius: 5px; font-size: 15px; font-weight: 600; color: var(--muted); cursor: pointer; text-align: center; transition: color var(--fast); }
+  .seg label:hover { color: var(--white); }
+  .seg input { position: absolute; opacity: 0; pointer-events: none; }
+  .seg label:has(input:checked) { color: var(--black); }
+  .seg label:has(input:focus-visible) { outline: 2px solid var(--white); outline-offset: 2px; }
+  .seg .hide-sm { display: inline; }
+  @media (max-width: 400px) { .seg .hide-sm { display: none; } }
+  .pair { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
 
-  .panel { padding: 12px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; }
-  .video { display: grid; grid-template-columns: 160px 1fr; gap: 16px; align-items: center; }
-  .video img { width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 4px; display: block; }
-  .video h2 { margin: 0 0 4px; font-size: 16px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
-  .video p, .note, figcaption { margin: 0; color: var(--muted); font-size: 14px; }
-  @media (max-width: 420px) { .video { grid-template-columns: 1fr; } }
-
+  /* Clip rows */
   #clips { display: grid; gap: 16px; }
-  fieldset { min-width: 0; margin: 0; border: none; padding: 0; display: grid; gap: 12px; }
+  .clip { display: grid; gap: 12px; padding: 14px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; animation: rise var(--slow) var(--ease); }
+  .clip legend { float: left; width: 100%; margin-bottom: 4px; color: var(--white); }
+  .times { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-  .frames { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .frames { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; animation: rise var(--slow) var(--ease); }
   figure { margin: 0; }
+  figcaption, .note { margin: 0; color: var(--muted); font-size: 14px; }
   .frames img { width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: contain; background: var(--field); border-radius: 4px; display: block; }
+  @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
 
-  .folder { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
-  .folder p { margin: 0; overflow-wrap: anywhere; }
-  .folder span { display: block; color: var(--muted); font-size: 13px; }
+  /* Instagram picker: each tile is a checkbox */
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
+  .tile { position: relative; display: block; aspect-ratio: 4 / 5; border-radius: 6px; overflow: hidden; background: var(--field); cursor: pointer; animation: rise var(--slow) var(--ease) backwards; }
+  .tile img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform var(--slow) var(--ease), opacity var(--fast); opacity: 0.45; }
+  .tile input { position: absolute; opacity: 0; }
+  .tile::after { content: ""; position: absolute; inset: 0; border: 2px solid transparent; border-radius: 6px; transition: border-color var(--fast); pointer-events: none; }
+  .tile:has(input:checked) img { opacity: 1; transform: scale(1.03); }
+  .tile:has(input:checked)::after { border-color: var(--white); }
+  .tile:has(input:focus-visible) { outline: 2px solid var(--white); outline-offset: 2px; }
+  .tick { position: absolute; top: 6px; right: 6px; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; background: rgba(0, 0, 0, .6); border: 2px solid var(--white); color: var(--black); transition: background var(--fast); }
+  .tick .icon { width: 16px; height: 16px; opacity: 0; transform: scale(.5); transition: opacity var(--fast), transform var(--fast) var(--ease); }
+  .tile:has(input:checked) .tick { background: var(--white); }
+  .tile:has(input:checked) .tick .icon { opacity: 1; transform: none; }
+  .kind { position: absolute; left: 6px; bottom: 6px; display: flex; padding: 4px; border-radius: 4px; background: rgba(0, 0, 0, .65); }
+  .kind .icon { width: 16px; height: 16px; }
 
-  .status { min-height: 24px; margin: 0; overflow-wrap: anywhere; }
-  .status.bad { color: var(--error); }
+  /* Buttons */
+  button { font: inherit; }
+  .go { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; padding: 0 24px; background: var(--red); color: var(--white); border: 0; border-radius: 6px; font-size: 18px; font-weight: 600; cursor: pointer; transition: background var(--fast), transform var(--fast); }
+  .go:hover { background: var(--red-hover); }
+  .go:active { transform: scale(.98); }
+  .go:disabled { background: #6d6d6e; cursor: default; transform: none; }
+  .second { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; background: var(--raised); color: var(--white); border: 0; border-radius: 6px; font-size: 15px; font-weight: 600; cursor: pointer; transition: background var(--fast); }
+  .second:hover { background: #3a3a3a; }
+  .second:disabled { opacity: .6; cursor: default; }
+  .text { min-height: 44px; padding: 0 4px; background: none; border: 0; color: var(--white); font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+  .between { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .between .label { margin: 0; }
+
+  .folder { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding: 12px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; }
+  .folder p { display: flex; gap: 10px; align-items: center; margin: 0; overflow-wrap: anywhere; min-width: 0; }
+  .folder small { display: block; color: var(--muted); font-size: 13px; }
+
   .bar { height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; }
   .bar div { height: 100%; width: 0; background: var(--white); transition: width 0.3s linear; }
-  @media (prefers-reduced-motion: reduce) { .bar div { transition: none; } }
+  .status { display: flex; gap: 8px; align-items: flex-start; min-height: 24px; margin: 0; overflow-wrap: anywhere; }
+  .status.bad { color: var(--error); }
+  .status.good { color: var(--ok); }
   [hidden] { display: none !important; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
 </style>
 </head>
 <body>
+<!-- Icons: Keyline Icons, MIT license, keylineicons.com -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-clipboard-paste" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 4C5.3431 4 4 5.3431 4 7L4 19C4 20.6569 5.3431 22 7 22L17 22C18.6569 22 20 20.6569 20 19L20 7C20 5.3431 18.6569 4 17 4M7 4C7 2.8954 7.8954 2 9 2L15 2C16.1046 2 17 2.8954 17 4L17 5C17 6.1046 16.1046 7 15 7L9 7C7.8954 7 7 6.1046 7 5L7 4ZM9 15L15 15M12 12L15 15L12 18"/></symbol>
+  <symbol id="i-scissors" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 18C9 19.6569 7.6569 21 6 21C4.3431 21 3 19.6569 3 18C3 16.3431 4.3431 15 6 15C7.6569 15 9 16.3431 9 18ZM21 18C21 19.6569 19.6569 21 18 21C16.3431 21 15 19.6569 15 18C15 16.3431 16.3431 15 18 15C19.6569 15 21 16.3431 21 18ZM8.1213 15.8787L17 3M15.8787 15.8787L12 10.2526M9.5708 6.729L7 3"/></symbol>
+  <symbol id="i-film" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 3L18 3C19.6569 3 21 4.3431 21 6L21 18C21 19.6569 19.6569 21 18 21L6 21C4.3431 21 3 19.6569 3 18L3 6C3 4.3431 4.3431 3 6 3ZM8 3L8 21M16 3L16 21M3 12L21 12M3 7.5L8 7.5M16 7.5L21 7.5M3 16.5L8 16.5M16 16.5L21 16.5"/></symbol>
+  <symbol id="i-audio-lines" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 10V14M8 6V18M12 3V21M16 7V17M20 10V14"/></symbol>
+  <symbol id="i-smartphone" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.5 6H13.5M19 18V6C19 3.79086 17.2091 2 15 2H9C6.79086 2 5 3.79086 5 6V18C5 20.2091 6.79086 22 9 22H15C17.2091 22 19 20.2091 19 18Z"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3V14M8 10L12 14L16 10M4 18V19C4 20.1046 4.89543 21 6 21H18C19.1046 21 20 20.1046 20 19V18"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7C3 5.3431 4.3431 4 6 4L8.6716 4C9.202 4 9.7107 4.2107 10.0858 4.5858L11.4142 5.9142C11.7893 6.2893 12.298 6.5 12.8284 6.5L18 6.5C19.6569 6.5 21 7.8431 21 9.5L21 17C21 18.6569 19.6569 20 18 20L6 20C4.3431 20 3 18.6569 3 17Z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12L9.66667 17L19 7"/></symbol>
+  <symbol id="i-circle-check" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2Z"/><path d="M8 12L10.6667 15L16 9"/></g></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7L17 17M17 7L7 17"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12H19M11.995 19.005V5.005"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2 12C3.0523 7.3229 7.206 4 12 4C16.794 4 20.9477 7.3229 22 12C20.9477 16.6771 16.794 20 12 20C7.206 20 3.0523 16.6771 2 12ZM15 12C15 13.6569 13.6569 15 12 15C10.3431 15 9 13.6569 9 12C9 10.3431 10.3431 9 12 9C13.6569 9 15 10.3431 15 12Z"/></symbol>
+  <symbol id="i-images" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M3 8V18C3 19.66 4.3431 21 6 21H16M21 14.14L18.6044 11.93C18.1939 11.55 17.5439 11.51 17.0794 11.83L15.5873 12.86C15.1228 13.18 14.4728 13.14 14.0623 12.76L12.4917 11.31C12.036 10.9 11.2973 10.9 10.8417 11.31L7.5 14.39M10 3H18C19.6569 3 21 4.34 21 6V14C21 15.66 19.6569 17 18 17H10C8.3431 17 7 15.66 7 14V6C7 4.34 8.3431 3 10 3Z"/><path fill="currentColor" fill-rule="evenodd" d="M12 7C12 7.55 11.5523 8 11 8C10.4477 8 10 7.55 10 7C10 6.45 10.4477 6 11 6C11.5523 6 12 6.45 12 7Z" clip-rule="evenodd" stroke="none"/></g></symbol>
+  <symbol id="i-loader-circle" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M22 12C22 17.5228 17.5228 22 12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 6C6 5.2291 6.4431 4.5268 7.1389 4.1949C7.8347 3.8629 8.6593 3.9605 9.2585 4.4456L17.6292 11.2228C17.8638 11.4127 18 11.6983 18 12C18 12.3017 17.8638 12.5873 17.6292 12.7772L9.2585 19.5544C8.6593 20.0395 7.8347 20.1371 7.1389 19.8051C6.4431 19.4732 6 18.7709 6 18Z"/></symbol>
+</svg>
 <main>
-  <h1>Clip a YouTube video</h1>
-  <p class="lede">Paste a link, pick the parts you want, and save only those.</p>
+  <h1>ytclip</h1>
+  <p class="lede">Paste a YouTube or Instagram link. ytclip works out the rest.</p>
 
   <form id="form" novalidate>
     <div>
-      <label for="url">YouTube link</label>
-      <input id="url" type="url" inputmode="url" autocomplete="off" placeholder="https://youtu.be/..." required>
-    </div>
-
-    <div class="video panel" id="video" hidden>
-      <img id="thumb" alt="" width="320" height="180">
-      <div>
-        <h2 id="title"></h2>
-        <p id="length"></p>
+      <label class="label" for="url">Link</label>
+      <div class="linkbox">
+        <input id="url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://youtu.be/... or instagram.com/reel/...">
+        <button type="button" class="iconbtn" id="paste" aria-label="Paste link"><svg class="icon"><use href="#i-clipboard-paste"/></svg></button>
       </div>
+      <p class="source" id="source" role="status" aria-live="polite"></p>
     </div>
-    <p class="note" id="lookup" role="status" hidden></p>
 
-    <label class="check" for="whole">
-      <input id="whole" type="checkbox">
-      Download the whole video
-    </label>
-
-    <div id="clips" class="cut"></div>
-    <div class="row cut">
-      <button type="button" class="second" id="add">Add another clip</button>
-    </div>
-    <p class="note cut">Times can be seconds (90), minutes (1:30) or hours (1:02:03).</p>
-
-    <div class="pair">
-      <div>
-        <label for="res">Quality</label>
-        <select id="res">
-          <option value="1080">1080p</option>
-          <option value="720">720p</option>
-          <option value="480">480p</option>
-        </select>
+    <!-- YouTube and other video sites -->
+    <div class="reveal" id="videoPart"><div>
+      <div class="card" id="card">
+        <img id="thumb" alt="" width="320" height="180">
+        <div><h2 id="title"></h2><p id="length"></p></div>
       </div>
-      <div>
-        <label for="mode">Save as</label>
-        <select id="mode">
-          <option value="video">Video</option>
-          <option value="vertical">Vertical video (9:16)</option>
-          <option value="audio">Sound only (mp3)</option>
-        </select>
-      </div>
-    </div>
 
-    <div class="folder panel" id="folder" hidden>
-      <p><span>Save to</span><b id="folderName"></b></p>
+      <div class="seg" id="range" style="--n:2" role="radiogroup" aria-label="What to save">
+        <label><input type="radio" name="range" value="clip" checked><svg class="icon"><use href="#i-scissors"/></svg>Clip</label>
+        <label><input type="radio" name="range" value="whole"><svg class="icon"><use href="#i-film"/></svg>Whole video</label>
+      </div>
+
+      <div class="reveal open" id="clipPart"><div>
+        <div id="clips"></div>
+        <div class="row">
+          <button type="button" class="second" id="add"><svg class="icon"><use href="#i-plus"/></svg>Add another clip</button>
+          <span class="note">Times: 90, 1:30 or 1:02:03</span>
+        </div>
+      </div></div>
+
+      <div class="pair">
+        <fieldset>
+          <legend>Save as</legend>
+          <div class="seg" id="mode" style="--n:3">
+            <label><input type="radio" name="mode" value="video" checked><svg class="icon"><use href="#i-film"/></svg>Video</label>
+            <label><input type="radio" name="mode" value="vertical"><svg class="icon"><use href="#i-smartphone"/></svg><span>9:16</span></label>
+            <label><input type="radio" name="mode" value="audio"><svg class="icon"><use href="#i-audio-lines"/></svg>mp3</label>
+          </div>
+        </fieldset>
+        <fieldset id="resPart">
+          <legend>Quality</legend>
+          <div class="seg" id="res" style="--n:3">
+            <label><input type="radio" name="res" value="1080" checked>1080p</label>
+            <label><input type="radio" name="res" value="720">720p</label>
+            <label><input type="radio" name="res" value="480">480p</label>
+          </div>
+        </fieldset>
+      </div>
+    </div></div>
+
+    <!-- Instagram posts -->
+    <div class="reveal" id="instaPart"><div>
+      <div>
+        <div class="between">
+          <span class="label" id="pickLabel">Pick what to save</span>
+          <button type="button" class="text" id="all">Select all</button>
+        </div>
+        <div class="grid" id="grid" role="group" aria-labelledby="pickLabel"></div>
+      </div>
+      <fieldset id="instaModePart">
+        <legend>Save as</legend>
+        <div class="seg" id="instaMode" style="--n:2">
+          <label><input type="radio" name="instaMode" value="video" checked><svg class="icon"><use href="#i-images"/></svg>Original</label>
+          <label><input type="radio" name="instaMode" value="audio"><svg class="icon"><use href="#i-audio-lines"/></svg>Sound only</label>
+        </div>
+      </fieldset>
+    </div></div>
+
+    <div class="folder" id="folder" hidden>
+      <p><svg class="icon"><use href="#i-folder"/></svg><span><small>Save to</small><b id="folderName"></b></span></p>
       <button type="button" class="second" id="pick">Change</button>
     </div>
 
-    <button id="go" type="submit">Download clip</button>
+    <button class="go" id="go" type="submit"><svg class="icon"><use href="#i-download"/></svg><span id="goText">Download clip</span></button>
 
     <div class="bar" id="progress" hidden><div id="fill"></div></div>
     <p class="status" id="status" role="status" aria-live="polite"></p>
@@ -166,21 +254,15 @@
 </main>
 
 <template id="clipRow">
-  <fieldset>
+  <fieldset class="clip">
     <legend></legend>
-    <div class="pair">
-      <div>
-        <label>Start</label>
-        <input data-is="start" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="1:30">
-      </div>
-      <div>
-        <label>End</label>
-        <input data-is="end" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="2:00">
-      </div>
+    <div class="times">
+      <div><label class="label">Start</label><input data-is="start" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="1:30"></div>
+      <div><label class="label">End</label><input data-is="end" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="2:00"></div>
     </div>
     <div class="row">
-      <button type="button" class="second" data-is="preview">Preview</button>
-      <button type="button" class="second" data-is="remove">Remove</button>
+      <button type="button" class="second" data-is="preview"><svg class="icon"><use href="#i-eye"/></svg>Preview</button>
+      <button type="button" class="second" data-is="remove"><svg class="icon"><use href="#i-x"/></svg>Remove</button>
       <span class="note" data-is="note" role="status"></span>
     </div>
     <div class="frames" hidden>
@@ -190,11 +272,21 @@
   </fieldset>
 </template>
 
+<template id="tileTpl">
+  <label class="tile">
+    <input type="checkbox" checked>
+    <img alt="" referrerpolicy="no-referrer" loading="lazy" width="320" height="400">
+    <span class="tick"><svg class="icon"><use href="#i-check"/></svg></span>
+    <span class="kind"><svg class="icon"><use href="#i-play"/></svg></span>
+  </label>
+</template>
+
 <script>
 const $ = (id) => document.getElementById(id);
 const TIME = /^\d+(:\d{1,2}){0,2}(\.\d+)?$/;
-let video = null;   // details of the link currently in the box
-let folder = null;  // the folder on this computer that downloads go to, or null on a phone
+const icon = (name, extra = "") => `<svg class="icon ${extra}"><use href="#i-${name}"/></svg>`;
+let found = null;   // what the server said about the link in the box
+let folder = null;  // the folder on this computer that downloads go to
 let lookupTimer = 0;
 let rowCount = 0;
 
@@ -206,6 +298,9 @@ const clock = (s) => {
 const link = () => $("url").value.trim();
 const rows = () => [...$("clips").children];
 const part = (row, name) => row.querySelector(`[data-is="${name}"]`);
+const choice = (name) => document.querySelector(`input[name="${name}"]:checked`).value;
+const isInsta = () => found && found.site === "instagram";
+const picks = () => [...$("grid").querySelectorAll("input")].flatMap((box, i) => box.checked ? [i] : []);
 
 async function post(path, data) {
   const reply = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
@@ -213,31 +308,66 @@ async function post(path, data) {
   return reply;
 }
 
-function status(text, bad = false) {
-  $("status").textContent = text;
-  $("status").classList.toggle("bad", bad);
+function status(text, tone = "") {
+  $("status").className = "status " + tone;
+  $("status").innerHTML = (tone === "good" ? icon("circle-check") : "");
+  $("status").append(text);
 }
 
-/* Settings that stick between visits. Private windows can refuse storage, so failures are ignored. */
-for (const id of ["res", "mode"]) {
-  try { $(id).value = localStorage.getItem(id) || $(id).value; } catch {}
-  $(id).addEventListener("change", () => { try { localStorage.setItem(id, $(id).value); } catch {} });
+function source(text, iconName = "", bad = false) {
+  $("source").className = "source" + (bad ? " bad" : "");
+  $("source").innerHTML = iconName ? icon(iconName, iconName === "loader-circle" ? "spin" : "") : "";
+  $("source").append(text);
 }
 
-/* On this computer the app writes the file itself, since browsers may not write to Downloads.
-   A phone on the Wi-Fi has no folder here, so it gets a normal browser download. */
+function show(id, open) {
+  $(id).classList.toggle("open", open);
+  $(id).inert = !open;
+}
+
+/* Segmented toggles: move the sliding block to the checked option */
+function slide(seg) {
+  const options = [...seg.querySelectorAll("input")];
+  seg.style.setProperty("--i", Math.max(0, options.findIndex((o) => o.checked)));
+}
+document.querySelectorAll(".seg").forEach((seg) => {
+  const name = seg.querySelector("input").name;
+  try {  // remembered between visits; private windows may refuse storage
+    const kept = localStorage.getItem(name);
+    const box = kept && seg.querySelector(`input[value="${kept}"]`);
+    if (box && name !== "range") box.checked = true;
+  } catch {}
+  seg.addEventListener("change", () => {
+    slide(seg);
+    try { localStorage.setItem(name, choice(name)); } catch {}
+    update();
+  });
+  slide(seg);
+});
+
+/* Folder: on this computer the app writes the file itself, since browsers may not write to Downloads */
 async function loadFolder(pick = false) {
-  const found = await (await post("/api/folder", { pick })).json();
-  folder = found.folder;
+  const reply = await (await post("/api/folder", { pick })).json();
+  folder = reply.folder;
   $("folder").hidden = !folder;
-  $("pick").hidden = !found.pickable;
+  $("pick").hidden = !reply.pickable;
   $("folderName").textContent = folder || "";
 }
 loadFolder().catch(() => {});
 $("pick").addEventListener("click", async () => {
   $("pick").disabled = true;  // the folder dialog is open
-  await loadFolder(true).catch((err) => status(err.message, true));
+  await loadFolder(true).catch((err) => status(err.message, "bad"));
   $("pick").disabled = false;
+});
+
+$("paste").addEventListener("click", async () => {
+  try {
+    $("url").value = (await navigator.clipboard.readText()).trim();
+    $("url").dispatchEvent(new Event("input"));
+  } catch {
+    $("url").focus();
+    source("Long press the box and choose Paste.");
+  }
 });
 
 /* Clip rows */
@@ -264,12 +394,32 @@ function renumber() {
     row.querySelector("legend").hidden = all.length === 1;
     part(row, "remove").hidden = all.length === 1;
   });
-  nameButton();
+  update();
 }
 
-function nameButton() {
-  const count = rows().length;
-  $("go").textContent = $("whole").checked ? "Download video" : count > 1 ? `Download ${count} clips` : "Download clip";
+/* Keeps the page in step with the link and the toggles */
+function update() {
+  const insta = isInsta(), whole = choice("range") === "whole";
+  show("videoPart", Boolean(found) && !insta);
+  show("instaPart", insta);
+  show("clipPart", !whole);
+  $("resPart").hidden = choice("mode") === "audio";
+  let text;
+  if (insta) {
+    const count = picks().length, sound = choice("instaMode") === "audio";
+    const single = found.items.length === 1 && found.items[0].kind;
+    text = count === 0 ? "Pick something to save" : sound ? "Save sound" : single ? "Save " + single : count === 1 ? "Save 1 item" : `Save ${count} items`;
+    $("pickLabel").textContent = single ? "Post" : "Pick what to save";
+    $("go").disabled = count === 0;
+    const total = found.items.length;
+    $("all").textContent = count === total ? "Clear" : "Select all";
+    $("all").hidden = total < 2;
+  } else {
+    const count = rows().length;
+    text = whole ? "Download video" : count > 1 ? `Download ${count} clips` : "Download clip";
+    $("go").disabled = false;
+  }
+  $("goText").textContent = text;
 }
 
 /* Returns what is wrong with a row's times, or "" when they are fine. */
@@ -277,17 +427,17 @@ function problemWith(row) {
   const start = part(row, "start").value.trim(), end = part(row, "end").value.trim();
   if (!TIME.test(start) || !TIME.test(end)) return "Enter the start and end as 90, 1:30 or 1:02:03.";
   if (seconds(end) <= seconds(start)) return "The end has to be after the start.";
-  if (video && video.duration && seconds(end) > video.duration + 0.5) return "The end is past the end of the video (" + clock(video.duration) + ").";
+  if (found && found.duration && seconds(end) > found.duration + 0.5) return "The end is past the end of the video (" + clock(found.duration) + ").";
   return "";
 }
 
 async function preview(row) {
   const note = part(row, "note");
-  const problem = !link() ? "Paste a YouTube link first." : problemWith(row);
+  const problem = !link() ? "Paste a link first." : problemWith(row);
   if (problem) { note.textContent = problem; return; }
   note.textContent = "Getting the frames...";
   const start = seconds(part(row, "start").value), end = seconds(part(row, "end").value);
-  const shot = async (at) => URL.createObjectURL(await (await post("/api/frame", { url: link(), res: Number($("res").value), at })).blob());
+  const shot = async (at) => URL.createObjectURL(await (await post("/api/frame", { url: link(), res: Number(choice("res")), at })).blob());
   try {
     // The end frame is taken just before END, since END itself is the first frame left out.
     const [first, last] = await Promise.all([shot(start), shot(Math.max(start, end - 0.05))]);
@@ -300,47 +450,73 @@ async function preview(row) {
   }
 }
 
-/* Link box */
+function fillGrid(items) {
+  $("grid").replaceChildren(...items.map((item, i) => {
+    const tile = $("tileTpl").content.firstElementChild.cloneNode(true);
+    tile.style.animationDelay = Math.min(i, 10) * 40 + "ms";
+    tile.querySelector("img").src = item.thumb;
+    tile.querySelector("input").setAttribute("aria-label", `${item.kind === "video" ? "Video" : "Photo"} ${i + 1}`);
+    tile.querySelector(".kind").hidden = item.kind !== "video";
+    tile.querySelector("input").addEventListener("change", update);
+    return tile;
+  }));
+  $("instaModePart").hidden = !items.some((item) => item.kind === "video");
+  if ($("instaModePart").hidden) { document.querySelector('input[name="instaMode"][value="video"]').checked = true; slide($("instaMode")); }
+}
+
+$("all").addEventListener("click", () => {
+  const boxes = [...$("grid").querySelectorAll("input")];
+  const on = !boxes.every((b) => b.checked);
+  boxes.forEach((b) => { b.checked = on; });
+  update();
+});
+
+/* Link box: works out what the link is as soon as it is pasted */
 async function lookUp() {
   const url = link();
-  $("video").hidden = true;
-  if (!/^https?:\/\/\S+\.\S+/.test(url)) { $("lookup").hidden = true; return; }
+  found = null;
+  update();
+  if (!/^https?:\/\/\S+\.\S+/.test(url)) {
+    source(url ? "That does not look like a link yet." : "");
+    return;
+  }
   // A link copied "at current time" carries the moment in it. Use it as the first clip's start.
   const at = url.match(/[?&#](?:t|start)=(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?/);
   const from = at ? (at[1] || 0) * 3600 + (at[2] || 0) * 60 + Number(at[3] || 0) : 0;
   const firstStart = part(rows()[0], "start");
   if (from && !firstStart.value) firstStart.value = clock(from);
 
-  $("lookup").hidden = false;
-  $("lookup").textContent = "Looking up the video...";
+  const insta = /instagram\.com\//.test(url);
+  source(insta ? "Reading the Instagram post..." : "Looking up the video...", "loader-circle");
   try {
-    const found = await (await post("/api/info", { url, res: Number($("res").value) })).json();
+    const reply = await (await post("/api/info", { url, res: Number(choice("res")) })).json();
     if (link() !== url) return;  // the link changed while we waited
-    video = found;
-    $("title").textContent = found.title;
-    $("length").textContent = found.duration ? clock(found.duration) + " long" : "";
-    $("thumb").src = found.thumbnail || "";
-    $("thumb").hidden = !found.thumbnail;
-    $("video").hidden = false;
-    $("lookup").hidden = true;
+    found = reply;
+    if (insta) {
+      const videos = reply.items.filter((i) => i.kind === "video").length, photos = reply.items.length - videos;
+      const parts = [videos && `${videos} video${videos > 1 ? "s" : ""}`, photos && `${photos} photo${photos > 1 ? "s" : ""}`].filter(Boolean);
+      source(`Instagram post by ${reply.title.split(" ")[0]}: ${parts.join(" and ")}`, "images");
+      fillGrid(reply.items);
+    } else {
+      $("title").textContent = reply.title;
+      $("length").textContent = reply.duration ? clock(reply.duration) + " long" : "";
+      $("thumb").src = reply.thumbnail || "";
+      $("thumb").hidden = !reply.thumbnail;
+      source(/youtu\.?be/.test(url) ? "YouTube video" : "Video", "film");
+    }
+    status("");
+    update();
   } catch (err) {
-    $("lookup").textContent = "Could not read that link. " + err.message;
+    source("Could not read that link. " + err.message, "", true);
   }
 }
 
 $("url").addEventListener("input", () => {
-  video = null;
   clearTimeout(lookupTimer);
-  lookupTimer = setTimeout(lookUp, 500);
+  lookupTimer = setTimeout(lookUp, 400);
 });
 
 $("add").addEventListener("click", () => part(addRow(), "start").focus());
-
-$("whole").addEventListener("change", () => {
-  document.querySelectorAll(".cut").forEach((el) => { el.hidden = $("whole").checked; });
-  nameButton();
-  status("");
-});
 
 /* Download */
 async function waitFor(job, tag) {
@@ -356,49 +532,57 @@ async function waitFor(job, tag) {
 
 function save(job, done) {
   if (done.saved) return;  // already written into the folder
-  Object.assign(document.createElement("a"), { href: "/api/file/" + job, download: done.name }).click();
+  done.files.forEach((name, n) => {
+    Object.assign(document.createElement("a"), { href: `/api/file/${job}?n=${n}`, download: name }).click();
+  });
 }
 
 $("form").addEventListener("submit", async (event) => {
   event.preventDefault();
-  if (!link()) return status("Paste a YouTube link first.", true);
-  const whole = $("whole").checked;
-  const jobs = whole ? [{ whole }] : rows().map((row) => ({ start: part(row, "start").value.trim(), end: part(row, "end").value.trim() }));
-  if (!whole) {
+  if (!link()) return status("Paste a link first.", "bad");
+  if (!found) return status("Wait for the link to be read, or check it.", "bad");
+  let jobs;
+  if (isInsta()) {
+    jobs = [{ whole: true, picks: picks(), mode: choice("instaMode") }];
+  } else if (choice("range") === "whole") {
+    jobs = [{ whole: true, mode: choice("mode") }];
+  } else {
     for (const [i, row] of rows().entries()) {
       const problem = problemWith(row);
-      if (problem) return status((jobs.length > 1 ? `Clip ${i + 1}: ` : "") + problem, true);
+      if (problem) return status((rows().length > 1 ? `Clip ${i + 1}: ` : "") + problem, "bad");
     }
+    jobs = rows().map((row) => ({ start: part(row, "start").value.trim(), end: part(row, "end").value.trim(), mode: choice("mode") }));
   }
   $("go").disabled = true;
   $("progress").hidden = false;
   const failed = [];
-  let lastName = "", inFolder = false;
+  let lastName = "", inFolder = false, count = 0;
   for (const [i, job] of jobs.entries()) {
     const tag = jobs.length > 1 ? `Clip ${i + 1} of ${jobs.length}: ` : "";
     $("fill").style.width = "0%";
     status(tag + "Starting...");
     try {
-      const started = await (await post("/api/clip", { url: link(), res: Number($("res").value), mode: $("mode").value, ...job })).json();
+      const started = await (await post("/api/clip", { url: link(), res: Number(choice("res")), ...job })).json();
       const done = await waitFor(started.job, tag);
       save(started.job, done);
       lastName = done.name;
       inFolder = done.saved;
+      count += done.files.length;
     } catch (err) {
       failed.push((jobs.length > 1 ? `Clip ${i + 1}: ` : "") + err.message);
     }
   }
-  $("go").disabled = false;
-  const saved = jobs.length - failed.length;
-  $("fill").style.width = saved ? "100%" : "0%";
-  $("progress").hidden = !saved;
+  update();
+  $("fill").style.width = count ? "100%" : "0%";
+  $("progress").hidden = !count;
   const where = inFolder ? " to " + (folder || "your folder") : ". Your browser is saving it";
-  const what = saved === 1 ? lastName : saved + " files";
-  if (!failed.length) status("Saved " + what + where + ".");
-  else status((saved ? "Saved " + what + where + ". " : "") + "That did not work. " + failed.join(" "), true);
+  const what = count === 1 ? lastName : count + " files";
+  if (!failed.length) status("Saved " + what + where + ".", "good");
+  else status((count ? "Saved " + what + where + ". " : "") + "That did not work. " + failed.join(" "), "bad");
 });
 
 addRow();
+update();
 // A link handed over by Share or the launcher, as /?url=...
 const shared = new URLSearchParams(location.search).get("url");
 if (shared) {
