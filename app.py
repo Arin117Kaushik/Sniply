@@ -77,6 +77,16 @@ def get_info(url, res):
     return info
 
 
+def boards(info):
+    """YouTube's storyboards: grids of small frames from the whole video, used for the trim strip."""
+    found = {}
+    for f in info.get("formats") or []:
+        if f.get("format_note") == "storyboard" and f.get("fragments"):
+            found[f["format_id"]] = {"w": f["width"], "h": f["height"], "rows": f["rows"], "cols": f["columns"],
+                                     "frags": [{"url": x["url"], "dur": x.get("duration") or 0} for x in f["fragments"]]}
+    return {"strip": found.get("sb2") or found.get("sb1"), "scrub": found.get("sb0") or found.get("sb1")}
+
+
 def run_job(job, url, start, end, res, mode, dest, picks):
     def say(text):
         job.update(step=text.strip(), percent=0)
@@ -147,6 +157,8 @@ class Handler(BaseHTTPRequestHandler):
         parts = path.strip("/").split("/")
         if parts == [""]:
             return self.send_body(PAGE.read_bytes(), "text/html; charset=utf-8")
+        if parts == ["logo.png"]:
+            return self.send_body((PAGE.parent / "logo.png").read_bytes(), "image/png")
         job = JOBS.get(parts[-1]) if len(parts) == 3 and parts[0] == "api" else None
         if job and parts[1] == "job":
             return self.send_json({**{k: job[k] for k in ("state", "step", "percent", "error", "name", "log", "saved")},
@@ -186,7 +198,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send_json({"site": "instagram", "title": info["title"],
                                            "items": [{"kind": i["kind"], "thumb": i["thumb"]} for i in info["items"]]})
                 return self.send_json({"site": "video", "title": info["title"], "duration": info.get("duration"),
-                                       "thumbnail": info.get("thumbnail"), "name": clip.safe_name(info["title"])})
+                                       "thumbnail": info.get("thumbnail"), "name": clip.safe_name(info["title"]),
+                                       "boards": boards(info)})
             if self.path == "/api/frame":
                 return self.send_body(clip.frame(get_info(url, res), float(ask["at"])), "image/jpeg")
             if self.path == "/api/clip":

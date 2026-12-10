@@ -1,6 +1,10 @@
-# ytclip
+# Sniply
 
-Download an exact clip from a YouTube video without downloading the whole video.
+<img src="web/logo.png" alt="Sniply" width="360">
+
+Save an exact clip from a YouTube video without downloading the whole video, or save the photos, videos and sound from an Instagram post. It runs on your own computer or phone, so there are no ads and nothing goes through someone else's server.
+
+Sniply used to be called ytclip. The commands and file names still say `ytclip`.
 
 ```bash
 python clip.py "https://youtu.be/pf5tXJZM1Rw" 2:00 2:30
@@ -8,19 +12,33 @@ python clip.py "https://youtu.be/pf5tXJZM1Rw" 2:00 2:30
 
 A 30 second 1080p clip takes about 15 seconds (closer to 40 for 60fps video). The file is H.264 + AAC in an `.mp4`, so it opens in Premiere, DaVinci Resolve, CapCut, WhatsApp and everything else.
 
-There is also a web page if you would rather not type commands:
+There is also an app if you would rather not type commands:
 
 ```bash
 python app.py
 ```
 
-Paste the link, type the start and end, press **Download clip**, choose where to save.
+Paste a link, drag the two handles over the part you want, press **Download clip**.
+
+## Requirements
+
+| | Computer | Android phone |
+|---|---|---|
+| System | Windows 10 or 11, macOS 11 or newer, or 64-bit Linux | Android 7.0 or newer, 64-bit (arm64) recommended |
+| Memory | 4 GB RAM | 3 GB RAM |
+| Processor | Any 64-bit dual-core. A faster one encodes clips faster | Any. A 30 second 1080p clip takes about a minute on a mid-range phone |
+| Free space | About 300 MB for Python, yt-dlp and ffmpeg, plus room for your files | About 1.2 GB for Termux and its packages, plus room for your files |
+| Software | Python 3.9+, yt-dlp, ffmpeg from 2025 or newer, Node.js or Deno (yt-dlp uses it to read YouTube) | Termux, installed by the setup line below. It pulls in everything else |
+| Browser | Chrome, Edge or Brave for the app window. Any browser works as a normal tab | The Sniply app (a small APK, see below) |
+| Internet | Needed for every download | Needed for every download |
+
+Tested on a Windows 11 laptop (Ryzen 5 7235HS, 12 GB RAM) and a OnePlus Nord 4 on Android 16. The minimums above come from what Python, ffmpeg and Termux need, not from testing on low-end hardware.
 
 ## Why this exists
 
 `yt-dlp --download-sections` looks like it does this already, but in practice it is unpredictable:
 
-| Problem | What you see | What ytclip does |
+| Problem | What you see | What Sniply does |
 |---|---|---|
 | Cuts land on the nearest keyframe | Clip starts up to several seconds early, or opens with a frozen frame | Re-encodes the section so the cut is frame exact |
 | Output is often VP9 or AV1 | Editors refuse the file or show a black video | Always writes H.264 + AAC |
@@ -97,9 +115,9 @@ On Windows you can also run `ytclip.cmd` the same way, which saves typing `pytho
 python app.py
 ```
 
-This opens ytclip in its own window, like a desktop app, using Chrome, Edge or Brave if one is installed (otherwise a normal browser tab). Closing the window quits ytclip.
+This opens Sniply in its own window, like a desktop app, using Chrome, Edge or Brave if one is installed (otherwise a normal browser tab). Closing the window quits Sniply.
 
-To get a **ytclip** icon on your Desktop and in the Start Menu on Windows, run this once from the repo folder:
+To get a **Sniply** icon on your Desktop and in the Start Menu on Windows, run this once from the repo folder:
 
 ```bash
 powershell -ExecutionPolicy Bypass -File install-shortcuts.ps1
@@ -107,14 +125,17 @@ powershell -ExecutionPolicy Bypass -File install-shortcuts.ps1
 
 After that you just double-click the icon. No terminal, no commands. If you move the repo folder, run the script again.
 
-1. Paste a YouTube link. The title, thumbnail and length appear so you know it is the right video.
-2. Type the start and end, and press **Download clip**.
+1. Paste a YouTube link. The thumbnail, title and length appear so you know it is the right video.
+2. Drag the two purple handles along the strip of frames, or type exact times in **Start** and **End**. While you drag, the big preview shows the frame under your finger.
+3. Press **Download clip**.
+
+The switch at the top flips between YouTube and Instagram. Pasting a link flips it for you. The **x** in the link box clears everything so you can start over.
 
 What else the page does:
 
 | Feature | How it works |
 |---|---|
-| Several clips at once | **Add another clip** adds a start and end pair. One press downloads them all, with a single lookup on YouTube |
+| Several clips at once | **Add clip** adds another clip below the strip. Tap a clip to edit it with the handles. One press downloads them all, with a single lookup on YouTube |
 | Preview | **Preview** shows the first and last frame of a clip before you download it |
 | Timestamp links | A link copied with "Copy video URL at current time" fills in the start for you |
 | Instagram | Paste a post, reel or carousel link. Every photo and video shows as a tile: tap to pick, then **Save**. **Sound only** turns a reel into an mp3. Public posts only, stories need a login |
@@ -143,7 +164,7 @@ The page is one HTML file in `web/` with no build step and no dependencies. The 
 
 ## On an Android phone
 
-ytclip runs on the phone itself, no computer needed, inside the free [Termux](https://termux.dev) app.
+Sniply runs on the phone itself, no computer needed, inside the free [Termux](https://termux.dev) app.
 
 1. Install **Termux** from [F-Droid](https://f-droid.org/packages/com.termux/) or [GitHub](https://github.com/termux/termux-app/releases). The Play Store version is outdated.
 2. Open Termux, paste this and press Enter. It takes a few minutes the first time.
@@ -151,15 +172,15 @@ ytclip runs on the phone itself, no computer needed, inside the free [Termux](ht
    curl -fsSL https://raw.githubusercontent.com/Arin117Kaushik/ytclip/main/termux-setup.sh | bash
    ```
 3. Tap **Allow** when Android asks to let Termux access your files.
-4. Install the **ytclip** app: download `ytclip.apk` from [Releases](https://github.com/Arin117Kaushik/ytclip/releases/latest) on the phone and open it.
-5. Open ytclip and tap **Allow** when it asks to run commands in Termux. That is how the app starts the downloader in the background.
+4. Install the **Sniply** app: download `Sniply.apk` from [Releases](https://github.com/Arin117Kaushik/ytclip/releases/latest) on the phone and open it.
+5. Open Sniply and tap **Allow** when it asks to run commands in Termux. That is how the app starts the downloader in the background.
 
 Then use it like any app:
 
 | Way | How |
 |---|---|
-| App icon | Open **ytclip** from your home screen or app drawer |
-| Share | In the YouTube app, tap **Share**, then **ytclip**. It opens with the link filled in |
+| App icon | Open **Sniply** from your home screen or app drawer |
+| Share | In YouTube or Instagram, tap **Share**, then **Sniply**. It opens with the link filled in |
 
 Termux has to stay installed, but you never need to open it. The app starts it in the background.
 
@@ -169,7 +190,7 @@ A phone encodes slower than a computer: a 30 second 1080p clip took about a minu
 
 To build the app yourself: `python android/build.py` (needs the Android SDK and a JDK, no Gradle).
 
-Run the install line again any time to update. ytclip also updates yt-dlp by itself once a day.
+Run the install line again any time to update. Sniply also updates yt-dlp by itself once a day.
 
 ## How it works
 

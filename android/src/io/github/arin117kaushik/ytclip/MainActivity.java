@@ -59,12 +59,12 @@ public class MainActivity extends Activity {
         readShare(getIntent());
 
         if (!termuxInstalled()) {
-            show("ytclip needs the Termux app.",
-                 "Install Termux from F-Droid, open it and run the ytclip setup line from the README, then open ytclip again.");
+            show("Sniply needs the Termux app.",
+                 "Install Termux from F-Droid, open it and run the setup line from the README, then open Sniply again.");
         } else if (checkSelfPermission(PERMISSION) == PackageManager.PERMISSION_GRANTED) {
             startServer();
         } else {
-            show("One more step", "Allow ytclip to run commands in Termux. That is how it starts the downloader.");
+            show("One more step", "Allow Sniply to run commands in Termux. That is how it starts the downloader.");
             requestPermissions(new String[] {PERMISSION}, 1);
         }
     }
@@ -82,8 +82,8 @@ public class MainActivity extends Activity {
         if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) {
             startServer();
         } else {
-            show("ytclip cannot start",
-                 "It needs permission to run commands in Termux. Allow it in Settings, Apps, ytclip, Permissions.");
+            show("Sniply cannot start",
+                 "It needs permission to run commands in Termux. Allow it in Settings, Apps, Sniply, Permissions.");
         }
     }
 
@@ -133,11 +133,11 @@ public class MainActivity extends Activity {
     void waitForServer() {
         tries += 1;
         if (tries > WAIT_TRIES) {
-            show("ytclip did not start",
-                 "Open Termux and run the ytclip setup line again (it turns on the setting this app needs), then reopen ytclip.");
+            show("Sniply did not start",
+                 "Open Termux and run the setup line again (it turns on the setting this app needs), then reopen Sniply.");
             return;
         }
-        show("Starting ytclip...", "");
+        show("Starting Sniply...", "");
         handler.postDelayed(() -> web.loadUrl(target), 750);
     }
 

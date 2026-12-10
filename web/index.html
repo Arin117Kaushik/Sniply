@@ -5,152 +5,203 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#000000">
-<title>ytclip</title>
+<title>Sniply</title>
+<!-- Inter Tight stands in for Runway's single tight grotesk. Loaded without blocking: system fonts show until it arrives. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&display=swap" media="print" onload="this.media='all'">
 <style>
-  /* Tokens from the Netflix DESIGN.md: black canvas, dark panels, red only on the main button. */
+  /* Runway DESIGN.md: black canvas, white type, cool grey secondary text, small radii.
+     The one accent is the purple from the Sniply logo, used on the trim window, ticks and progress only. */
   :root {
-    --black: #000;
-    --panel: #181818;
-    --field: #141414;
-    --raised: #2a2a2a;
-    --white: #fff;
-    --muted: #b3b3b3;
-    --border: #333;
-    --field-border: #5a5a5a;
-    --red: #e50914;
-    --red-hover: #c11119;
-    --error: #ff8a80;
-    --ok: #7ee2a8;
-    --ease: cubic-bezier(.2, .8, .2, 1);
-    --fast: 180ms;
-    --slow: 320ms;
+    --bg: #000; --surface: #1a1a1a; --raised: #262626; --line: #27272a;
+    --ink: #fff; --mute: #a1a7b0; --purple: #723fca; --purple-ink: #b99bff;
+    --yt: #ff3b30; --ig: #e1306c; --bad: #ff8a80; --good: #7ee2a8;
+    --r: 6px; --ease: cubic-bezier(.2, .8, .2, 1); --spring: cubic-bezier(.3, 1.3, .5, 1);
     color-scheme: dark;
   }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--black); color: var(--white); font: 16px/1.5 "Helvetica Neue", Arial, sans-serif; -webkit-tap-highlight-color: transparent; }
-  main { max-width: 620px; margin: 0 auto; padding: clamp(24px, 6vw, 56px) 16px 48px; }
-  h1 { margin: 0 0 6px; font-size: clamp(28px, 7vw, 38px); line-height: 1.1; letter-spacing: -0.01em; }
-  .lede { margin: 0 0 28px; color: var(--muted); }
-  form { display: grid; }
-  form > * + * { margin-top: 20px; }
-  .label, legend { display: block; margin: 0 0 6px; padding: 0; font-size: 13px; font-weight: 600; color: var(--muted); }
-  fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
-  .icon { width: 20px; height: 20px; flex: none; }
-  :focus-visible { outline: 2px solid var(--white); outline-offset: 2px; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { overflow-x: clip; }
+  body { background: var(--bg); color: var(--ink); font: 16px/1.5 "Inter Tight", "Helvetica Neue", Arial, sans-serif; -webkit-tap-highlight-color: transparent; }
+  main { max-width: 640px; margin: 0 auto; padding: 0 16px 48px; }
+  button, label, [role="slider"] { cursor: pointer; }
+  button { font: inherit; color: inherit; background: none; border: 0; }
+  button:disabled { cursor: not-allowed; }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .icon { width: 18px; height: 18px; flex: none; }
+  [hidden] { display: none !important; }
 
-  /* Link box with a paste button inside it */
-  .linkbox { position: relative; }
-  .linkbox input { padding-right: 60px; }
-  input {
-    width: 100%; min-height: 56px; padding: 16px;
-    background: var(--field); color: var(--white);
-    border: 1px solid var(--field-border); border-radius: 6px; font: inherit;
-    transition: border-color var(--fast);
-  }
-  input:hover { border-color: #8c8c8c; }
-  input::placeholder { color: #8c8c8c; }
-  .iconbtn {
-    position: absolute; right: 6px; top: 6px; width: 44px; height: 44px;
-    display: grid; place-items: center; border: 0; border-radius: 6px;
-    background: transparent; color: var(--muted); cursor: pointer;
-    transition: background var(--fast), color var(--fast);
-  }
-  .iconbtn:hover { background: var(--raised); color: var(--white); }
+  /* Header: logo and the site switch */
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 0 16px; }
+  .top h1 { line-height: 0; }
+  .top img { width: clamp(118px, 30vw, 168px); height: auto; }
 
-  /* What the link turned out to be */
-  .source { display: flex; align-items: center; gap: 8px; min-height: 24px; margin: 8px 0 0; color: var(--muted); font-size: 14px; }
-  .source.bad { color: var(--error); }
-  .spin { animation: spin 0.9s linear infinite; }
+  /* Sliding segmented control, built from real radio buttons */
+  .seg { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 3px; background: var(--surface); border-radius: var(--r); isolation: isolate; }
+  .seg::before {
+    content: ""; position: absolute; z-index: -1; inset: 3px auto 3px 3px;
+    width: calc((100% - 6px) / var(--n, 2)); transform: translateX(calc(100% * var(--i, 0)));
+    background: var(--ink); border-radius: 4px; transition: transform .38s var(--spring);
+  }
+  .seg label { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; padding: 0 10px; font-size: 14px; font-weight: 500; color: var(--mute); white-space: nowrap; transition: color .25s; }
+  .seg label:hover { color: var(--ink); }
+  .seg input { position: absolute; opacity: 0; pointer-events: none; }
+  .seg label:has(input:checked) { color: #000; }
+  .seg label:has(input:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .seg label:has(input:disabled) { opacity: .35; cursor: not-allowed; }
+  .src { width: 230px; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; opacity: .5; transition: background .3s, opacity .3s, transform .4s var(--spring); }
+  .src label:has(input:checked) .dot { opacity: 1; transform: scale(1.25); }
+  .src label:has(input[value="yt"]:checked) .dot { background: var(--yt); }
+  .src label:has(input[value="ig"]:checked) .dot { background: var(--ig); }
+
+  /* Link box with Clear and Paste */
+  .linkbox { display: flex; align-items: center; gap: 4px; padding: 4px 4px 4px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); transition: border-color .2s; }
+  .linkbox:focus-within { border-color: #5a5a60; }
+  .linkbox input { flex: 1; min-width: 0; min-height: 44px; background: none; border: 0; color: var(--ink); font: inherit; font-size: 15px; outline: none; }
+  .linkbox input::placeholder { color: #8b9098; }
+  .iconbtn { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 4px; color: var(--mute); transition: background .2s, color .2s, transform .3s var(--spring), opacity .2s; }
+  .iconbtn:hover { background: var(--raised); color: var(--ink); }
+  #clear { transform: scale(.6); opacity: 0; pointer-events: none; }
+  body.has-link #clear { transform: none; opacity: 1; pointer-events: auto; }
+  .source { display: flex; align-items: center; gap: 8px; min-height: 22px; margin-top: 8px; color: var(--mute); font-size: 14px; }
+  .source.bad { color: var(--bad); }
+  .spin { animation: spin .9s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
 
-  /* Sections that open and close smoothly. Closed ones are inert, so the keyboard skips them. */
-  /* A closed section also drops its space above, so it leaves no hole. */
-  .reveal { display: grid; grid-template-rows: minmax(0, 0fr); opacity: 0; transition: grid-template-rows var(--slow) var(--ease), opacity var(--slow) var(--ease), margin var(--slow) var(--ease); }
-  .reveal.open { grid-template-rows: minmax(0, 1fr); opacity: 1; }
-  .reveal:not(.open) { margin-top: 0; }
-  .reveal > div { min-height: 0; overflow: hidden; display: grid; gap: 20px; }
-  .reveal.open > div { overflow: visible; }
-
-  .card { display: grid; grid-template-columns: 148px 1fr; gap: 16px; align-items: center; padding: 12px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; }
-  .card img { width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 4px; display: block; background: var(--field); }
-  .card h2 { margin: 0 0 2px; font-size: 16px; line-height: 1.3; overflow-wrap: anywhere; }
-  .card p { margin: 0; color: var(--muted); font-size: 14px; }
-  @media (max-width: 400px) { .card { grid-template-columns: 96px 1fr; } }
-
-  /* Segmented toggles: real radio buttons, with a white block that slides to the chosen one. */
-  .seg { position: relative; display: grid; grid-auto-columns: 1fr; grid-auto-flow: column; padding: 4px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; isolation: isolate; }
-  .seg::before {
-    content: ""; position: absolute; z-index: -1; top: 4px; bottom: 4px; left: 4px;
-    width: calc((100% - 8px) / var(--n, 2)); border-radius: 5px; background: var(--white);
-    transform: translateX(calc(var(--i, 0) * 100%)); transition: transform var(--slow) var(--ease);
+  /* The two site panels sit in one grid cell and slide past each other */
+  .panels { display: grid; position: relative; margin-top: 16px; }
+  .panel { grid-area: 1 / 1; display: grid; gap: 20px; align-content: start; transition: opacity .3s, transform .45s var(--ease); }
+  body[data-site="yt"] #igPanel, body[data-site="ig"] #ytPanel {
+    position: absolute; inset: 0 0 auto; opacity: 0; pointer-events: none; visibility: hidden;
+    transition: opacity .2s, transform .45s var(--ease), visibility 0s .45s;
   }
-  .seg label { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 8px; border-radius: 5px; font-size: 15px; font-weight: 600; color: var(--muted); cursor: pointer; text-align: center; transition: color var(--fast); }
-  .seg label:hover { color: var(--white); }
-  .seg input { position: absolute; opacity: 0; pointer-events: none; }
-  .seg label:has(input:checked) { color: var(--black); }
-  .seg label:has(input:focus-visible) { outline: 2px solid var(--white); outline-offset: 2px; }
-  .seg .hide-sm { display: inline; }
-  @media (max-width: 400px) { .seg .hide-sm { display: none; } }
-  .pair { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+  body[data-site="yt"] #igPanel { transform: translateX(32px); }
+  body[data-site="ig"] #ytPanel { transform: translateX(-32px); }
 
-  /* Clip rows */
-  #clips { display: grid; gap: 16px; }
-  .clip { display: grid; gap: 12px; padding: 14px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; animation: rise var(--slow) var(--ease); }
-  .clip legend { float: left; width: 100%; margin-bottom: 4px; color: var(--white); }
-  .times { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-  .frames { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; animation: rise var(--slow) var(--ease); }
-  figure { margin: 0; }
-  figcaption, .note { margin: 0; color: var(--muted); font-size: 14px; }
-  .frames img { width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: contain; background: var(--field); border-radius: 4px; display: block; }
-  @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+  /* Empty state for each site */
+  .empty { display: grid; place-items: center; gap: 10px; aspect-ratio: 16 / 9; padding: 24px; text-align: center; border: 1px dashed #3a3a3f; border-radius: var(--r); color: var(--mute); }
+  .empty .icon { width: 28px; height: 28px; color: #5d626a; }
+  .empty b { color: var(--ink); font-weight: 500; font-size: 18px; letter-spacing: -.01em; }
+  body.loading .empty { animation: pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .45; } }
+  body.ready .empty { display: none; }
+  body:not(.ready) .ready-only { display: none !important; }
 
-  /* Instagram picker: each tile is a checkbox */
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
-  .tile { position: relative; display: block; aspect-ratio: 4 / 5; border-radius: 6px; overflow: hidden; background: var(--field); cursor: pointer; animation: rise var(--slow) var(--ease) backwards; }
-  .tile img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform var(--slow) var(--ease), opacity var(--fast); opacity: 0.45; }
+  /* Cinematic preview: full-bleed on phones */
+  .hero { position: relative; aspect-ratio: 16 / 9; overflow: hidden; border-radius: var(--r); background: var(--surface); }
+  @media (max-width: 640px) { .hero { margin: 0 -16px; border-radius: 0; } }
+  .hero img, .scrub { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: filter .4s, opacity .2s; }
+  .scrub { background-repeat: no-repeat; opacity: 0; }
+  .hero.scrubbing .scrub { opacity: 1; }
+  .hero::after { content: ""; position: absolute; inset: auto 0 0; height: 40%; background: linear-gradient(transparent, rgba(0, 0, 0, .7)); pointer-events: none; }
+  .crop { position: absolute; z-index: 1; top: 0; bottom: 0; left: 50%; width: 31.64%; transform: translateX(-50%); border: 2px solid #fff; border-radius: 3px; box-shadow: 0 0 0 999px rgba(0, 0, 0, .6); opacity: 0; transition: opacity .35s; }
+  body[data-mode="vertical"] .crop { opacity: 1; }
+  body[data-mode="audio"] .hero img { filter: blur(16px) brightness(.45); }
+  .bigwave { position: absolute; z-index: 1; inset: 0; display: flex; align-items: center; justify-content: center; gap: 4px; opacity: 0; transition: opacity .35s; }
+  body[data-mode="audio"] .bigwave { opacity: 1; }
+  .bigwave i, .wave i { display: block; width: 3px; border-radius: 2px; background: #fff; }
+  .stamp { position: absolute; z-index: 1; right: 10px; bottom: 8px; font-size: 13px; font-variant-numeric: tabular-nums; }
+  .title { font-size: clamp(19px, 4.6vw, 24px); font-weight: 500; line-height: 1.2; letter-spacing: -.02em; overflow-wrap: anywhere; }
+  .sub { margin-top: 2px; color: var(--mute); font-size: 14px; }
+
+  /* Open and close smoothly; closed ones are inert so the keyboard skips them */
+  .reveal { display: grid; grid-template-rows: minmax(0, 1fr); transition: grid-template-rows .4s var(--ease), opacity .3s; }
+  .reveal > div { min-height: 0; overflow: hidden; display: grid; gap: 14px; }
+  .reveal.shut { grid-template-rows: minmax(0, 0fr); opacity: 0; }
+  .reveal:not(.shut) > div { overflow: visible; }
+
+  /* Trim strip: real frames from YouTube's storyboard, a purple window and two handles */
+  .trim { position: relative; height: 58px; margin: 4px 14px 0; touch-action: none; user-select: none; }
+  .strip { position: absolute; inset: 0; display: flex; overflow: hidden; border-radius: 4px; background: var(--surface); }
+  .strip span { flex: 1; background-repeat: no-repeat; }
+  .wave { position: absolute; inset: 0; display: flex; align-items: center; gap: 2px; padding: 0 6px; background: var(--surface); opacity: 0; transition: opacity .3s; }
+  .wave i { flex: 1; width: auto; background: #6b7078; }
+  body[data-mode="audio"] .wave { opacity: 1; }
+  .shade { position: absolute; top: 0; bottom: 0; background: rgba(0, 0, 0, .66); pointer-events: none; }
+  .win { position: absolute; top: -3px; bottom: -3px; border: 3px solid var(--purple); border-radius: 5px; pointer-events: none; }
+  .head { position: absolute; top: 3px; bottom: 3px; left: 0; width: 2px; background: #fff; border-radius: 1px; box-shadow: 0 0 0 1px rgba(0, 0, 0, .4); animation: play 3s linear infinite; }
+  @keyframes play { to { left: calc(100% - 2px); } }
+  .handle { position: absolute; top: -3px; bottom: -3px; width: 16px; display: grid; place-items: center; background: var(--purple); touch-action: none; }
+  .handle::before { content: ""; position: absolute; inset: 0 -10px; }  /* a wider target for fingers */
+  .handle::after { content: ""; width: 3px; height: 20px; border-radius: 2px; background: rgba(255, 255, 255, .9); }
+  .handle.l { border-radius: 5px 0 0 5px; transform: translateX(-100%); }
+  .handle.r { border-radius: 0 5px 5px 0; }
+  .handle:focus-visible { outline-offset: 0; }
+
+  .times { display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: end; }
+  .times label { display: grid; gap: 4px; font-size: 12px; color: var(--mute); }
+  .times label:last-child { text-align: right; }
+  .times input { width: 100%; min-height: 44px; padding: 0 12px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); color: var(--ink); font: inherit; font-size: 16px; font-variant-numeric: tabular-nums; }
+  .times label:last-child input { text-align: right; }
+  .times input:focus { border-color: #5a5a60; outline: none; }
+  .times input.wrong { border-color: var(--bad); }
+  .length { padding-bottom: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 6px 0 12px; border: 1px solid var(--line); border-radius: var(--r); font-size: 13px; font-variant-numeric: tabular-nums; color: var(--mute); transition: color .2s, border-color .2s, background .2s; animation: rise .3s var(--ease); }
+  .chip[aria-pressed="true"] { color: var(--ink); border-color: var(--purple); background: rgba(114, 63, 202, .16); }
+  .chip .x { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 4px; }
+  .chip .x:hover { background: var(--raised); }
+  .chip .x .icon { width: 14px; height: 14px; }
+  .chip.add { padding-right: 12px; color: var(--ink); }
+  @keyframes rise { from { opacity: 0; transform: translateY(5px); } }
+
+  .actions { display: flex; align-items: center; gap: 12px; }
+  .ghost { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px; background: var(--surface); border-radius: var(--r); font-size: 14px; font-weight: 500; transition: background .2s; }
+  .ghost:hover { background: var(--raised); }
+  .note { color: var(--mute); font-size: 13px; }
+  .frames { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; animation: rise .3s var(--ease); }
+  .frames img { width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: contain; display: block; background: var(--surface); border-radius: 4px; }
+  .frames figcaption { margin-top: 4px; color: var(--mute); font-size: 12px; }
+
+  .pair { display: grid; grid-template-columns: 1.5fr 1fr; gap: 12px; }
+  @media (max-width: 420px) { .pair { grid-template-columns: 1fr; } }
+  .label { display: block; margin-bottom: 6px; font-size: 13px; color: var(--mute); }
+  fieldset { min-width: 0; padding: 0; border: 0; }
+  legend { padding: 0; }
+  #resPart { transition: opacity .3s; }
+  body[data-mode="audio"] #resPart { opacity: .3; pointer-events: none; }
+
+  /* Instagram picker: every tile is a checkbox */
+  .gridhead { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  .gridhead b { font-weight: 500; font-size: 18px; letter-spacing: -.01em; }
+  .textbtn { min-height: 40px; color: var(--mute); font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
+  .textbtn:hover { color: var(--ink); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 4px; }
+  .tile { position: relative; display: block; aspect-ratio: 4 / 5; overflow: hidden; border-radius: 4px; background: var(--surface); animation: rise .35s var(--ease) backwards; transition: transform .25s var(--spring); }
+  .tile:active { transform: scale(.95); }
+  .tile img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: .4; transform: scale(.92); transition: opacity .25s, transform .4s var(--ease); }
+  .tile:has(input:checked) img { opacity: 1; transform: none; }
   .tile input { position: absolute; opacity: 0; }
-  .tile::after { content: ""; position: absolute; inset: 0; border: 2px solid transparent; border-radius: 6px; transition: border-color var(--fast); pointer-events: none; }
-  .tile:has(input:checked) img { opacity: 1; transform: scale(1.03); }
-  .tile:has(input:checked)::after { border-color: var(--white); }
-  .tile:has(input:focus-visible) { outline: 2px solid var(--white); outline-offset: 2px; }
-  .tick { position: absolute; top: 6px; right: 6px; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; background: rgba(0, 0, 0, .6); border: 2px solid var(--white); color: var(--black); transition: background var(--fast); }
-  .tick .icon { width: 16px; height: 16px; opacity: 0; transform: scale(.5); transition: opacity var(--fast), transform var(--fast) var(--ease); }
-  .tile:has(input:checked) .tick { background: var(--white); }
-  .tile:has(input:checked) .tick .icon { opacity: 1; transform: none; }
-  .kind { position: absolute; left: 6px; bottom: 6px; display: flex; padding: 4px; border-radius: 4px; background: rgba(0, 0, 0, .65); }
-  .kind .icon { width: 16px; height: 16px; }
+  .tile:has(input:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .tick { position: absolute; top: 7px; right: 7px; display: grid; place-items: center; width: 24px; height: 24px; border: 2px solid #fff; border-radius: 50%; background: rgba(0, 0, 0, .4); transition: background .2s, transform .35s var(--spring); }
+  .tick .icon { width: 14px; height: 14px; opacity: 0; transition: opacity .15s; }
+  .tile:has(input:checked) .tick { background: var(--purple); transform: scale(1.08); }
+  .tile:has(input:checked) .tick .icon { opacity: 1; }
+  .kind { position: absolute; left: 7px; bottom: 7px; display: flex; padding: 3px; border-radius: 4px; background: rgba(0, 0, 0, .6); }
+  .kind .icon { width: 14px; height: 14px; }
 
-  /* Buttons */
-  button { font: inherit; }
-  .go { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; padding: 0 24px; background: var(--red); color: var(--white); border: 0; border-radius: 6px; font-size: 18px; font-weight: 600; cursor: pointer; transition: background var(--fast), transform var(--fast); }
-  .go:hover { background: var(--red-hover); }
-  .go:active { transform: scale(.98); }
-  .go:disabled { background: #6d6d6e; cursor: default; transform: none; }
-  .second { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; background: var(--raised); color: var(--white); border: 0; border-radius: 6px; font-size: 15px; font-weight: 600; cursor: pointer; transition: background var(--fast); }
-  .second:hover { background: #3a3a3a; }
-  .second:disabled { opacity: .6; cursor: default; }
-  .text { min-height: 44px; padding: 0 4px; background: none; border: 0; color: var(--white); font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-  .between { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-  .between .label { margin: 0; }
-
-  .folder { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding: 12px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; }
-  .folder p { display: flex; gap: 10px; align-items: center; margin: 0; overflow-wrap: anywhere; min-width: 0; }
-  .folder small { display: block; color: var(--muted); font-size: 13px; }
-
-  .bar { height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; }
-  .bar div { height: 100%; width: 0; background: var(--white); transition: width 0.3s linear; }
-  .status { display: flex; gap: 8px; align-items: flex-start; min-height: 24px; margin: 0; overflow-wrap: anywhere; }
-  .status.bad { color: var(--error); }
-  .status.good { color: var(--ok); }
-  [hidden] { display: none !important; }
+  /* Save folder, the main button and its progress fill */
+  .foot { display: grid; gap: 12px; margin-top: 24px; }
+  .folder { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 14px; color: var(--mute); }
+  .folder span { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .folder b { color: var(--ink); font-weight: 500; overflow-wrap: anywhere; }
+  .go { position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 54px; border-radius: var(--r); background: var(--ink); color: #000; font-size: 17px; font-weight: 600; transition: transform .15s, opacity .2s; }
+  .go:active { transform: scale(.985); }
+  .go:disabled { opacity: .35; }
+  .go.busy:disabled { opacity: 1; }
+  .go .fill { position: absolute; inset: 0; background: var(--purple); transform: scaleX(var(--p, 0)); transform-origin: left; transition: transform .4s linear; }
+  .go.busy { color: #fff; background: #3a2a5c; }
+  .go > :not(.fill) { position: relative; }
+  .status { display: flex; gap: 8px; align-items: flex-start; min-height: 22px; font-size: 14px; color: var(--mute); overflow-wrap: anywhere; }
+  .status.bad { color: var(--bad); }
+  .status.good { color: var(--good); }
 
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }
   }
 </style>
 </head>
-<body>
+<body data-site="yt" data-mode="video">
 <!-- Icons: Keyline Icons, MIT license, keylineicons.com -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-clipboard-paste" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 4C5.3431 4 4 5.3431 4 7L4 19C4 20.6569 5.3431 22 7 22L17 22C18.6569 22 20 20.6569 20 19L20 7C20 5.3431 18.6569 4 17 4M7 4C7 2.8954 7.8954 2 9 2L15 2C16.1046 2 17 2.8954 17 4L17 5C17 6.1046 16.1046 7 15 7L9 7C7.8954 7 7 6.1046 7 5L7 4ZM9 15L15 15M12 12L15 15L12 18"/></symbol>
@@ -160,7 +211,7 @@
   <symbol id="i-smartphone" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.5 6H13.5M19 18V6C19 3.79086 17.2091 2 15 2H9C6.79086 2 5 3.79086 5 6V18C5 20.2091 6.79086 22 9 22H15C17.2091 22 19 20.2091 19 18Z"/></symbol>
   <symbol id="i-download" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3V14M8 10L12 14L16 10M4 18V19C4 20.1046 4.89543 21 6 21H18C19.1046 21 20 20.1046 20 19V18"/></symbol>
   <symbol id="i-folder" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7C3 5.3431 4.3431 4 6 4L8.6716 4C9.202 4 9.7107 4.2107 10.0858 4.5858L11.4142 5.9142C11.7893 6.2893 12.298 6.5 12.8284 6.5L18 6.5C19.6569 6.5 21 7.8431 21 9.5L21 17C21 18.6569 19.6569 20 18 20L6 20C4.3431 20 3 18.6569 3 17Z"/></symbol>
-  <symbol id="i-check" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12L9.66667 17L19 7"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 12L9.66667 17L19 7"/></symbol>
   <symbol id="i-circle-check" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2Z"/><path d="M8 12L10.6667 15L16 9"/></g></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7L17 17M17 7L7 17"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12H19M11.995 19.005V5.005"/></symbol>
@@ -169,108 +220,119 @@
   <symbol id="i-loader-circle" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M22 12C22 17.5228 17.5228 22 12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2"/></symbol>
   <symbol id="i-play" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 6C6 5.2291 6.4431 4.5268 7.1389 4.1949C7.8347 3.8629 8.6593 3.9605 9.2585 4.4456L17.6292 11.2228C17.8638 11.4127 18 11.6983 18 12C18 12.3017 17.8638 12.5873 17.6292 12.7772L9.2585 19.5544C8.6593 20.0395 7.8347 20.1371 7.1389 19.8051C6.4431 19.4732 6 18.7709 6 18Z"/></symbol>
 </svg>
+
 <main>
-  <h1>ytclip</h1>
-  <p class="lede">Paste a YouTube or Instagram link. ytclip works out the rest.</p>
+  <header class="top">
+    <h1><img src="/logo.png" alt="Sniply" width="900" height="151"></h1>
+    <div class="seg src" id="site" style="--n:2" role="radiogroup" aria-label="Site">
+      <label><input type="radio" name="site" value="yt" checked><i class="dot"></i>YouTube</label>
+      <label><input type="radio" name="site" value="ig"><i class="dot"></i>Instagram</label>
+    </div>
+  </header>
 
   <form id="form" novalidate>
-    <div>
-      <label class="label" for="url">Link</label>
-      <div class="linkbox">
-        <input id="url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://youtu.be/... or instagram.com/reel/...">
-        <button type="button" class="iconbtn" id="paste" aria-label="Paste link"><svg class="icon"><use href="#i-clipboard-paste"/></svg></button>
-      </div>
-      <p class="source" id="source" role="status" aria-live="polite"></p>
+    <label class="label" for="url">Link</label>
+    <div class="linkbox">
+      <input id="url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste a YouTube link">
+      <button type="button" class="iconbtn" id="clear" aria-label="Clear the link and start over"><svg class="icon"><use href="#i-x"/></svg></button>
+      <button type="button" class="iconbtn" id="paste" aria-label="Paste link"><svg class="icon"><use href="#i-clipboard-paste"/></svg></button>
     </div>
+    <p class="source" id="source" role="status" aria-live="polite"></p>
 
-    <!-- YouTube and other video sites -->
-    <div class="reveal" id="videoPart"><div>
-      <div class="card" id="card">
-        <img id="thumb" alt="" width="320" height="180">
-        <div><h2 id="title"></h2><p id="length"></p></div>
-      </div>
-
-      <div class="seg" id="range" style="--n:2" role="radiogroup" aria-label="What to save">
-        <label><input type="radio" name="range" value="clip" checked><svg class="icon"><use href="#i-scissors"/></svg>Clip</label>
-        <label><input type="radio" name="range" value="whole"><svg class="icon"><use href="#i-film"/></svg>Whole video</label>
-      </div>
-
-      <div class="reveal open" id="clipPart"><div>
-        <div id="clips"></div>
-        <div class="row">
-          <button type="button" class="second" id="add"><svg class="icon"><use href="#i-plus"/></svg>Add another clip</button>
-          <span class="note">Times: 90, 1:30 or 1:02:03</span>
+    <div class="panels">
+      <!-- YouTube and other video sites -->
+      <section class="panel" id="ytPanel" aria-label="YouTube">
+        <div class="empty"><svg class="icon"><use href="#i-film"/></svg><b>Paste a YouTube link</b><span>Drag to pick the part you want, then download it.</span></div>
+        <div class="ready-only" style="display:grid;gap:14px">
+          <div class="hero" id="hero">
+            <img id="thumb" alt="" width="1280" height="720" fetchpriority="high">
+            <div class="scrub" id="scrub"></div>
+            <div class="crop"></div>
+            <div class="bigwave" id="bigwave"></div>
+            <span class="stamp" id="stamp"></span>
+          </div>
+          <div><h2 class="title" id="title"></h2><p class="sub" id="length"></p></div>
         </div>
-      </div></div>
 
-      <div class="pair">
-        <fieldset>
-          <legend>Save as</legend>
-          <div class="seg" id="mode" style="--n:3">
-            <label><input type="radio" name="mode" value="video" checked><svg class="icon"><use href="#i-film"/></svg>Video</label>
-            <label><input type="radio" name="mode" value="vertical"><svg class="icon"><use href="#i-smartphone"/></svg><span>9:16</span></label>
-            <label><input type="radio" name="mode" value="audio"><svg class="icon"><use href="#i-audio-lines"/></svg>mp3</label>
+        <div class="ready-only" style="display:grid;gap:20px">
+          <div class="seg" id="range" style="--n:2" role="radiogroup" aria-label="What to save">
+            <label><input type="radio" name="range" value="clip" checked><svg class="icon"><use href="#i-scissors"/></svg>Clip</label>
+            <label><input type="radio" name="range" value="whole"><svg class="icon"><use href="#i-film"/></svg>Whole video</label>
+          </div>
+
+          <div class="reveal" id="clipPart"><div>
+            <div class="trim" id="trim">
+              <div class="strip" id="strip"></div>
+              <div class="wave" id="wave"></div>
+              <div class="shade" id="shadeL"></div><div class="shade" id="shadeR"></div>
+              <div class="win" id="win"><i class="head"></i></div>
+              <div class="handle l" id="hStart" role="slider" tabindex="0" aria-label="Clip start"></div>
+              <div class="handle r" id="hEnd" role="slider" tabindex="0" aria-label="Clip end"></div>
+            </div>
+            <div class="times">
+              <label>Start<input id="start" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="1:30"></label>
+              <span class="length" id="span"></span>
+              <label>End<input id="end" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="2:00"></label>
+            </div>
+            <div class="chips" id="chips"></div>
+            <div class="actions">
+              <button type="button" class="ghost" id="preview"><svg class="icon"><use href="#i-eye"/></svg>Preview</button>
+              <span class="note" id="note" role="status">Times: 90, 1:30 or 1:02:03</span>
+            </div>
+            <div class="frames" id="frames" hidden>
+              <figure><img id="first" alt="First frame of this clip" width="640" height="360"><figcaption>Starts here</figcaption></figure>
+              <figure><img id="last" alt="Last frame of this clip" width="640" height="360"><figcaption>Ends here</figcaption></figure>
+            </div>
+          </div></div>
+
+          <div class="pair">
+            <fieldset>
+              <legend class="label">Save as</legend>
+              <div class="seg" id="mode" style="--n:3">
+                <label><input type="radio" name="mode" value="video" checked>Video</label>
+                <label><input type="radio" name="mode" value="vertical"><svg class="icon"><use href="#i-smartphone"/></svg>9:16</label>
+                <label><input type="radio" name="mode" value="audio"><svg class="icon"><use href="#i-audio-lines"/></svg>mp3</label>
+              </div>
+            </fieldset>
+            <fieldset id="resPart">
+              <legend class="label">Quality</legend>
+              <div class="seg" id="res" style="--n:3">
+                <label><input type="radio" name="res" value="1080" checked>1080</label>
+                <label><input type="radio" name="res" value="720">720</label>
+                <label><input type="radio" name="res" value="480">480</label>
+              </div>
+            </fieldset>
+          </div>
+        </div>
+      </section>
+
+      <!-- Instagram posts, reels and carousels -->
+      <section class="panel" id="igPanel" aria-label="Instagram">
+        <div class="empty"><svg class="icon"><use href="#i-images"/></svg><b>Paste an Instagram link</b><span>Posts, reels and carousels. Tap the pieces you want.</span></div>
+        <div class="ready-only" style="display:grid;gap:12px">
+          <div class="gridhead"><b id="owner"></b><button type="button" class="textbtn" id="all">Clear</button></div>
+          <div class="grid" id="grid" role="group" aria-labelledby="owner"></div>
+        </div>
+        <fieldset class="ready-only" id="instaModePart">
+          <legend class="label">Save as</legend>
+          <div class="seg" id="instaMode" style="--n:2">
+            <label><input type="radio" name="instaMode" value="video" checked><svg class="icon"><use href="#i-images"/></svg>Original</label>
+            <label><input type="radio" name="instaMode" value="audio"><svg class="icon"><use href="#i-audio-lines"/></svg>Sound only</label>
           </div>
         </fieldset>
-        <fieldset id="resPart">
-          <legend>Quality</legend>
-          <div class="seg" id="res" style="--n:3">
-            <label><input type="radio" name="res" value="1080" checked>1080p</label>
-            <label><input type="radio" name="res" value="720">720p</label>
-            <label><input type="radio" name="res" value="480">480p</label>
-          </div>
-        </fieldset>
-      </div>
-    </div></div>
-
-    <!-- Instagram posts -->
-    <div class="reveal" id="instaPart"><div>
-      <div>
-        <div class="between">
-          <span class="label" id="pickLabel">Pick what to save</span>
-          <button type="button" class="text" id="all">Select all</button>
-        </div>
-        <div class="grid" id="grid" role="group" aria-labelledby="pickLabel"></div>
-      </div>
-      <fieldset id="instaModePart">
-        <legend>Save as</legend>
-        <div class="seg" id="instaMode" style="--n:2">
-          <label><input type="radio" name="instaMode" value="video" checked><svg class="icon"><use href="#i-images"/></svg>Original</label>
-          <label><input type="radio" name="instaMode" value="audio"><svg class="icon"><use href="#i-audio-lines"/></svg>Sound only</label>
-        </div>
-      </fieldset>
-    </div></div>
-
-    <div class="folder" id="folder" hidden>
-      <p><svg class="icon"><use href="#i-folder"/></svg><span><small>Save to</small><b id="folderName"></b></span></p>
-      <button type="button" class="second" id="pick">Change</button>
+      </section>
     </div>
 
-    <button class="go" id="go" type="submit"><svg class="icon"><use href="#i-download"/></svg><span id="goText">Download clip</span></button>
-
-    <div class="bar" id="progress" hidden><div id="fill"></div></div>
-    <p class="status" id="status" role="status" aria-live="polite"></p>
+    <div class="foot">
+      <div class="folder" id="folder" hidden>
+        <span><svg class="icon"><use href="#i-folder"/></svg>Saves to <b id="folderName"></b></span>
+        <button type="button" class="textbtn" id="pick">Change</button>
+      </div>
+      <button class="go" id="go" type="submit"><i class="fill"></i><svg class="icon"><use href="#i-download"/></svg><span id="goText">Download clip</span></button>
+      <p class="status" id="status" role="status" aria-live="polite"></p>
+    </div>
   </form>
 </main>
-
-<template id="clipRow">
-  <fieldset class="clip">
-    <legend></legend>
-    <div class="times">
-      <div><label class="label">Start</label><input data-is="start" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="1:30"></div>
-      <div><label class="label">End</label><input data-is="end" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="2:00"></div>
-    </div>
-    <div class="row">
-      <button type="button" class="second" data-is="preview"><svg class="icon"><use href="#i-eye"/></svg>Preview</button>
-      <button type="button" class="second" data-is="remove"><svg class="icon"><use href="#i-x"/></svg>Remove</button>
-      <span class="note" data-is="note" role="status"></span>
-    </div>
-    <div class="frames" hidden>
-      <figure><img data-is="first" alt="First frame of this clip" width="640" height="360"><figcaption>Starts here</figcaption></figure>
-      <figure><img data-is="last" alt="Last frame of this clip" width="640" height="360"><figcaption>Ends here</figcaption></figure>
-    </div>
-  </fieldset>
-</template>
 
 <template id="tileTpl">
   <label class="tile">
@@ -283,24 +345,27 @@
 
 <script>
 const $ = (id) => document.getElementById(id);
+const body = document.body;
 const TIME = /^\d+(:\d{1,2}){0,2}(\.\d+)?$/;
 const icon = (name, extra = "") => `<svg class="icon ${extra}"><use href="#i-${name}"/></svg>`;
-let found = null;   // what the server said about the link in the box
-let folder = null;  // the folder on this computer that downloads go to
+let found = null;    // what the server said about the link in the box
+let folder = null;   // the folder on this computer that downloads go to
+let clips = [];      // [{start, end}] in seconds
+let active = 0;      // the clip the trim strip is editing
 let lookupTimer = 0;
-let rowCount = 0;
 
 const seconds = (text) => text.trim().split(":").reduce((total, part) => total * 60 + Number(part), 0);
 const clock = (s) => {
-  const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), sec = Math.floor(s % 60);
-  return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(sec).padStart(2, "0");
+  const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), sec = s % 60;
+  const ss = (Number.isInteger(Math.round(sec * 10) / 10) ? String(Math.round(sec)) : sec.toFixed(1)).padStart(2, "0");
+  return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + ss;
 };
 const link = () => $("url").value.trim();
-const rows = () => [...$("clips").children];
-const part = (row, name) => row.querySelector(`[data-is="${name}"]`);
 const choice = (name) => document.querySelector(`input[name="${name}"]:checked`).value;
+const siteOf = (url) => /instagram\.com\//.test(url) ? "ig" : /^https?:\/\//.test(url) ? "yt" : null;
 const isInsta = () => found && found.site === "instagram";
 const picks = () => [...$("grid").querySelectorAll("input")].flatMap((box, i) => box.checked ? [i] : []);
+const duration = () => (found && found.duration) || 0;
 
 async function post(path, data) {
   const reply = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
@@ -310,7 +375,7 @@ async function post(path, data) {
 
 function status(text, tone = "") {
   $("status").className = "status " + tone;
-  $("status").innerHTML = (tone === "good" ? icon("circle-check") : "");
+  $("status").innerHTML = tone === "good" ? icon("circle-check") : "";
   $("status").append(text);
 }
 
@@ -320,32 +385,52 @@ function source(text, iconName = "", bad = false) {
   $("source").append(text);
 }
 
-function show(id, open) {
-  $(id).classList.toggle("open", open);
-  $(id).inert = !open;
-}
-
-/* Segmented toggles: move the sliding block to the checked option */
+/* Segmented toggles: the sliding block follows the checked option */
 function slide(seg) {
-  const options = [...seg.querySelectorAll("input")];
-  seg.style.setProperty("--i", Math.max(0, options.findIndex((o) => o.checked)));
+  seg.style.setProperty("--i", Math.max(0, [...seg.querySelectorAll("input")].findIndex((o) => o.checked)));
+}
+function setChoice(name, value) {
+  const box = document.querySelector(`input[name="${name}"][value="${value}"]`);
+  if (box) { box.checked = true; slide(box.closest(".seg")); }
 }
 document.querySelectorAll(".seg").forEach((seg) => {
   const name = seg.querySelector("input").name;
-  try {  // remembered between visits; private windows may refuse storage
-    const kept = localStorage.getItem(name);
-    const box = kept && seg.querySelector(`input[value="${kept}"]`);
-    if (box && name !== "range") box.checked = true;
-  } catch {}
+  const kept = name === "site" || name === "range" ? null : (() => { try { return localStorage.getItem(name); } catch { return null; } })();
+  if (kept) setChoice(name, kept);
   seg.addEventListener("change", () => {
     slide(seg);
-    try { localStorage.setItem(name, choice(name)); } catch {}
+    if (name !== "site" && name !== "range") try { localStorage.setItem(name, choice(name)); } catch {}
+    if (name === "site") switchSite(choice("site"));
     update();
   });
   slide(seg);
 });
 
-/* Folder: on this computer the app writes the file itself, since browsers may not write to Downloads */
+/* Site switch. Picking the other site with a link already in the box starts over for that site. */
+function switchSite(site) {
+  body.dataset.site = site;
+  setChoice("site", site);
+  $("url").placeholder = site === "ig" ? "Paste an Instagram link" : "Paste a YouTube link";
+  if (link() && siteOf(link()) !== site) clearAll(false);
+}
+
+function clearAll(focus = true) {
+  clearTimeout(lookupTimer);
+  $("url").value = "";
+  found = null;
+  clips = [];
+  active = 0;
+  $("frames").hidden = true;
+  $("thumb").removeAttribute("src");
+  setChoice("range", "clip");
+  source("");
+  status("");
+  update();
+  if (focus) $("url").focus();
+}
+$("clear").addEventListener("click", () => clearAll());
+
+/* Folder: on a computer the app writes files itself, since browsers may not write to Downloads */
 async function loadFolder(pick = false) {
   const reply = await (await post("/api/folder", { pick })).json();
   folder = reply.folder;
@@ -370,84 +455,182 @@ $("paste").addEventListener("click", async () => {
   }
 });
 
-/* Clip rows */
-function addRow() {
-  const row = $("clipRow").content.firstElementChild.cloneNode(true);
-  rowCount += 1;
-  for (const name of ["start", "end"]) {
-    const input = part(row, name);
-    input.id = name + rowCount;
-    input.previousElementSibling.htmlFor = input.id;
-    input.addEventListener("input", () => { row.querySelector(".frames").hidden = true; });
+/* Storyboards are grids of small frames covering the whole video. Returns CSS that shows the frame at time t. */
+function frameAt(board, t) {
+  let from = 0;
+  for (const frag of board.frags) {
+    if (t < from + frag.dur || frag === board.frags.at(-1)) {
+      const per = board.rows * board.cols;
+      const n = Math.min(per - 1, Math.max(0, Math.floor((t - from) / (frag.dur || 1) * per)));
+      const col = n % board.cols, row = Math.floor(n / board.cols);
+      return `background-image:url("${frag.url}");background-size:${board.cols * 100}% ${board.rows * 100}%;` +
+             `background-position:${board.cols > 1 ? col / (board.cols - 1) * 100 : 0}% ${board.rows > 1 ? row / (board.rows - 1) * 100 : 0}%`;
+    }
+    from += frag.dur;
   }
-  part(row, "remove").addEventListener("click", () => { row.remove(); renumber(); });
-  part(row, "preview").addEventListener("click", () => preview(row));
-  $("clips").append(row);
-  renumber();
-  return row;
+  return "";
 }
 
-function renumber() {
-  const all = rows();
-  all.forEach((row, i) => {
-    row.querySelector("legend").textContent = "Clip " + (i + 1);
-    row.querySelector("legend").hidden = all.length === 1;
-    part(row, "remove").hidden = all.length === 1;
+const bars = (n) => Array.from({ length: n }, (_, i) => `<i style="height:${16 + Math.abs(Math.sin(i * 1.7) * 55 + Math.sin(i * .37) * 25)}%"></i>`).join("");
+$("wave").innerHTML = bars(70);
+$("bigwave").innerHTML = bars(36).replaceAll("%", "%;max-height:46%");
+
+function fillStrip() {
+  const board = found && found.boards && found.boards.strip;
+  const count = Math.max(6, Math.round($("trim").clientWidth / 52)) || 8;
+  $("strip").innerHTML = board && duration()
+    ? Array.from({ length: count }, (_, i) => `<span style='${frameAt(board, (i + .5) / count * duration())}'></span>`).join("")
+    : "";
+}
+window.addEventListener("resize", () => { clearTimeout(fillStrip.t); fillStrip.t = setTimeout(fillStrip, 200); });
+
+/* Trim strip: draws the active clip and keeps the Start and End boxes in step */
+function drawTrim(fromBoxes = false) {
+  const clip = clips[active], d = duration();
+  if (!clip || !d) return;
+  const a = clip.start / d * 100, b = clip.end / d * 100;
+  $("shadeL").style.cssText = `left:0;width:${a}%`;
+  $("shadeR").style.cssText = `left:${b}%;right:0`;
+  $("win").style.cssText = `left:${a}%;width:${b - a}%`;
+  $("hStart").style.left = a + "%";
+  $("hEnd").style.left = b + "%";
+  $("hStart").setAttribute("aria-valuetext", clock(clip.start));
+  $("hEnd").setAttribute("aria-valuetext", clock(clip.end));
+  $("span").textContent = clock(clip.end - clip.start);
+  if (!fromBoxes) {
+    $("start").value = clock(clip.start);
+    $("end").value = clock(clip.end);
+    $("start").classList.remove("wrong");
+    $("end").classList.remove("wrong");
+  }
+  $("chips").replaceChildren(...clips.map((c, i) => chip(c, i)), ...(clips.length < 10 ? [addChip()] : []));
+}
+
+function chip(c, i) {
+  const el = document.createElement("span");
+  el.className = "chip";
+  el.setAttribute("role", "button");
+  el.tabIndex = 0;
+  el.setAttribute("aria-pressed", i === active);
+  el.innerHTML = `Clip ${i + 1}: ${clock(c.start)} to ${clock(c.end)}`;
+  el.addEventListener("click", () => { active = i; $("frames").hidden = true; drawTrim(); });
+  el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); el.click(); } });
+  if (clips.length > 1) {
+    const x = document.createElement("button");
+    x.type = "button";
+    x.className = "x";
+    x.setAttribute("aria-label", `Remove clip ${i + 1}`);
+    x.innerHTML = icon("x");
+    x.addEventListener("click", (e) => {
+      e.stopPropagation();
+      clips.splice(i, 1);
+      active = Math.min(active, clips.length - 1);
+      drawTrim();
+      update();
+    });
+    el.append(x);
+  }
+  return el;
+}
+
+function addChip() {
+  const el = document.createElement("button");
+  el.type = "button";
+  el.className = "chip add";
+  el.innerHTML = icon("plus") + "Add clip";
+  el.addEventListener("click", () => {
+    // the new clip starts where the last one ended
+    const last = clips.at(-1), d = duration();
+    const start = Math.min(last.end, Math.max(0, d - 1));
+    clips.push({ start, end: Math.min(d, start + 10) });
+    active = clips.length - 1;
+    drawTrim();
+    update();
   });
-  update();
+  return el;
+}
+
+/* Handles: drag with a finger or mouse, or use the arrow keys (Shift moves 10 seconds) */
+function moveEdge(edge, t) {
+  const clip = clips[active], d = duration();
+  if (edge === "start") clip.start = Math.max(0, Math.min(t, clip.end - 1));
+  else clip.end = Math.min(d, Math.max(t, clip.start + 1));
+  drawTrim();
+  $("frames").hidden = true;
+}
+function scrubTo(t) {
+  const board = found.boards && found.boards.scrub;
+  if (!board) return;
+  $("scrub").style.cssText = frameAt(board, t);
+  $("stamp").textContent = clock(t);
+  $("hero").classList.add("scrubbing");
+}
+function endScrub() {
+  $("hero").classList.remove("scrubbing");
+  $("stamp").textContent = "";
+}
+const timeAt = (x) => {
+  const r = $("trim").getBoundingClientRect();
+  return Math.round(Math.max(0, Math.min(1, (x - r.left) / r.width)) * duration());
+};
+for (const [handle, edge] of [[$("hStart"), "start"], [$("hEnd"), "end"]]) {
+  handle.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    handle.setPointerCapture(e.pointerId);
+    handle.onpointermove = (ev) => { moveEdge(edge, timeAt(ev.clientX)); scrubTo(clips[active][edge]); };
+    handle.onpointerup = handle.onpointercancel = () => { handle.onpointermove = null; endScrub(); };
+  });
+  handle.addEventListener("keydown", (e) => {
+    const step = { ArrowLeft: -1, ArrowRight: 1, ArrowDown: -1, ArrowUp: 1 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    moveEdge(edge, clips[active][edge] + step * (e.shiftKey ? 10 : 1));
+  });
+}
+// A tap on the strip moves the nearer handle there
+$("strip").addEventListener("pointerdown", (e) => {
+  const t = timeAt(e.clientX), clip = clips[active];
+  moveEdge(Math.abs(t - clip.start) <= Math.abs(t - clip.end) ? "start" : "end", t);
+});
+
+for (const edge of ["start", "end"]) {
+  $(edge).addEventListener("input", () => {
+    const text = $(edge).value.trim(), clip = clips[active];
+    const ok = TIME.test(text) && seconds(text) <= duration() + 0.5;
+    $(edge).classList.toggle("wrong", !ok && text !== "");
+    if (!ok || !clip) return;
+    clip[edge] = Math.min(seconds(text), duration());
+    $("frames").hidden = true;
+    drawTrim(true);
+  });
+  $(edge).addEventListener("blur", () => drawTrim());
 }
 
 /* Keeps the page in step with the link and the toggles */
 function update() {
   const insta = isInsta(), whole = choice("range") === "whole";
-  show("videoPart", Boolean(found) && !insta);
-  show("instaPart", insta);
-  show("clipPart", !whole);
-  $("resPart").hidden = choice("mode") === "audio";
-  let text;
-  if (insta) {
-    const count = picks().length, sound = choice("instaMode") === "audio";
-    const single = found.items.length === 1 && found.items[0].kind;
-    text = count === 0 ? "Pick something to save" : sound ? "Save sound" : single ? "Save " + single : count === 1 ? "Save 1 item" : `Save ${count} items`;
-    $("pickLabel").textContent = single ? "Post" : "Pick what to save";
-    $("go").disabled = count === 0;
-    const total = found.items.length;
+  body.classList.toggle("ready", Boolean(found));
+  body.classList.toggle("has-link", Boolean(link()));
+  body.dataset.mode = insta ? choice("instaMode") : choice("mode");
+  $("clipPart").classList.toggle("shut", whole);
+  $("clipPart").inert = whole;
+  let text, off = false;
+  if (body.dataset.site === "ig") {
+    const total = found && insta ? found.items.length : 0, count = insta ? picks().length : 0;
+    const single = total === 1 && found.items[0].kind;
+    text = !insta ? "Save" : count === 0 ? "Pick something to save" : choice("instaMode") === "audio" ? "Save sound"
+         : single ? "Save " + single : count === 1 ? "Save 1 item" : `Save ${count} items`;
+    off = !insta || count === 0;
     $("all").textContent = count === total ? "Clear" : "Select all";
     $("all").hidden = total < 2;
   } else {
-    const count = rows().length;
-    text = whole ? "Download video" : count > 1 ? `Download ${count} clips` : "Download clip";
-    $("go").disabled = false;
+    const what = choice("mode") === "audio" ? "mp3" : choice("mode") === "vertical" ? "9:16 " : "";
+    text = whole ? (what === "mp3" ? "Download mp3" : `Download ${what}video`)
+         : clips.length > 1 ? `Download ${clips.length} ${what === "mp3" ? "mp3s" : what + "clips"}` : `Download ${what === "mp3" ? "mp3" : what + "clip"}`;
+    off = !found;
   }
   $("goText").textContent = text;
-}
-
-/* Returns what is wrong with a row's times, or "" when they are fine. */
-function problemWith(row) {
-  const start = part(row, "start").value.trim(), end = part(row, "end").value.trim();
-  if (!TIME.test(start) || !TIME.test(end)) return "Enter the start and end as 90, 1:30 or 1:02:03.";
-  if (seconds(end) <= seconds(start)) return "The end has to be after the start.";
-  if (found && found.duration && seconds(end) > found.duration + 0.5) return "The end is past the end of the video (" + clock(found.duration) + ").";
-  return "";
-}
-
-async function preview(row) {
-  const note = part(row, "note");
-  const problem = !link() ? "Paste a link first." : problemWith(row);
-  if (problem) { note.textContent = problem; return; }
-  note.textContent = "Getting the frames...";
-  const start = seconds(part(row, "start").value), end = seconds(part(row, "end").value);
-  const shot = async (at) => URL.createObjectURL(await (await post("/api/frame", { url: link(), res: Number(choice("res")), at })).blob());
-  try {
-    // The end frame is taken just before END, since END itself is the first frame left out.
-    const [first, last] = await Promise.all([shot(start), shot(Math.max(start, end - 0.05))]);
-    part(row, "first").src = first;
-    part(row, "last").src = last;
-    row.querySelector(".frames").hidden = false;
-    note.textContent = "";
-  } catch (err) {
-    note.textContent = "Could not get the frames. " + err.message;
-  }
+  if (!$("go").classList.contains("busy")) $("go").disabled = off;
 }
 
 function fillGrid(items) {
@@ -460,8 +643,9 @@ function fillGrid(items) {
     tile.querySelector("input").addEventListener("change", update);
     return tile;
   }));
-  $("instaModePart").hidden = !items.some((item) => item.kind === "video");
-  if ($("instaModePart").hidden) { document.querySelector('input[name="instaMode"][value="video"]').checked = true; slide($("instaMode")); }
+  const hasVideo = items.some((item) => item.kind === "video");
+  $("instaModePart").hidden = !hasVideo;
+  if (!hasVideo) setChoice("instaMode", "video");
 }
 
 $("all").addEventListener("click", () => {
@@ -480,45 +664,71 @@ async function lookUp() {
     source(url ? "That does not look like a link yet." : "");
     return;
   }
-  // A link copied "at current time" carries the moment in it. Use it as the first clip's start.
-  const at = url.match(/[?&#](?:t|start)=(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?/);
-  const from = at ? (at[1] || 0) * 3600 + (at[2] || 0) * 60 + Number(at[3] || 0) : 0;
-  const firstStart = part(rows()[0], "start");
-  if (from && !firstStart.value) firstStart.value = clock(from);
-
-  const insta = /instagram\.com\//.test(url);
-  source(insta ? "Reading the Instagram post..." : "Looking up the video...", "loader-circle");
+  const site = siteOf(url);
+  if (site !== body.dataset.site) { body.dataset.site = site; setChoice("site", site); $("url").placeholder = ""; }
+  body.classList.add("loading");
+  source(site === "ig" ? "Reading the Instagram post..." : "Looking up the video...", "loader-circle");
   try {
     const reply = await (await post("/api/info", { url, res: Number(choice("res")) })).json();
     if (link() !== url) return;  // the link changed while we waited
     found = reply;
-    if (insta) {
+    if (site === "ig") {
       const videos = reply.items.filter((i) => i.kind === "video").length, photos = reply.items.length - videos;
       const parts = [videos && `${videos} video${videos > 1 ? "s" : ""}`, photos && `${photos} photo${photos > 1 ? "s" : ""}`].filter(Boolean);
-      source(`Instagram post by ${reply.title.split(" ")[0]}: ${parts.join(" and ")}`, "images");
+      $("owner").textContent = `${reply.title.split(" ")[0]}: ${parts.join(" and ")}`;
+      source("Instagram post", "images");
       fillGrid(reply.items);
     } else {
       $("title").textContent = reply.title;
       $("length").textContent = reply.duration ? clock(reply.duration) + " long" : "";
       $("thumb").src = reply.thumbnail || "";
-      $("thumb").hidden = !reply.thumbnail;
       source(/youtu\.?be/.test(url) ? "YouTube video" : "Video", "film");
+      // A link copied "at current time" carries the moment in it. The first clip starts there.
+      const at = url.match(/[?&#](?:t|start)=(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?/);
+      const d = reply.duration || 0;
+      const from = Math.min(at ? (at[1] || 0) * 3600 + (at[2] || 0) * 60 + Number(at[3] || 0) : 0, Math.max(0, d - 1));
+      clips = [{ start: from, end: Math.min(d, from + 10) }];
+      active = 0;
+      update();
+      fillStrip();
+      drawTrim();
     }
     status("");
-    update();
   } catch (err) {
     source("Could not read that link. " + err.message, "", true);
+  } finally {
+    body.classList.remove("loading");
+    update();
   }
 }
 
 $("url").addEventListener("input", () => {
+  body.classList.toggle("has-link", Boolean(link()));
   clearTimeout(lookupTimer);
   lookupTimer = setTimeout(lookUp, 400);
 });
 
-$("add").addEventListener("click", () => part(addRow(), "start").focus());
+/* Preview: the real first and last frames of the active clip */
+$("preview").addEventListener("click", async () => {
+  const clip = clips[active];
+  if (!clip) return;
+  $("note").textContent = "Getting the frames...";
+  const shot = async (at) => URL.createObjectURL(await (await post("/api/frame", { url: link(), res: Number(choice("res")), at })).blob());
+  try {
+    // The end frame is taken just before END, since END itself is the first frame left out.
+    const [first, last] = await Promise.all([shot(clip.start), shot(Math.max(clip.start, clip.end - 0.05))]);
+    $("first").src = first;
+    $("last").src = last;
+    $("frames").hidden = false;
+    $("note").textContent = "";
+  } catch (err) {
+    $("note").textContent = "Could not get the frames. " + err.message;
+  }
+});
 
 /* Download */
+function progress(p) { $("go").style.setProperty("--p", p / 100); }
+
 async function waitFor(job, tag) {
   for (;;) {
     await new Promise((r) => setTimeout(r, 700));
@@ -526,12 +736,12 @@ async function waitFor(job, tag) {
     if (now.state === "error") throw new Error(now.error);
     if (now.state === "done") return now;
     status(tag + now.step + (now.percent ? " " + now.percent + "%" : ""));
-    $("fill").style.width = now.percent + "%";
+    progress(now.percent);
   }
 }
 
 function save(job, done) {
-  if (done.saved) return;  // already written into the folder
+  if (done.saved) return;  // the server already wrote it into the folder
   done.files.forEach((name, n) => {
     Object.assign(document.createElement("a"), { href: `/api/file/${job}?n=${n}`, download: name }).click();
   });
@@ -539,31 +749,29 @@ function save(job, done) {
 
 $("form").addEventListener("submit", async (event) => {
   event.preventDefault();
-  if (!link()) return status("Paste a link first.", "bad");
-  if (!found) return status("Wait for the link to be read, or check it.", "bad");
+  if (!found) return status(link() ? "Wait for the link to be read, or check it." : "Paste a link first.", "bad");
   let jobs;
   if (isInsta()) {
     jobs = [{ whole: true, picks: picks(), mode: choice("instaMode") }];
   } else if (choice("range") === "whole") {
     jobs = [{ whole: true, mode: choice("mode") }];
   } else {
-    for (const [i, row] of rows().entries()) {
-      const problem = problemWith(row);
-      if (problem) return status((rows().length > 1 ? `Clip ${i + 1}: ` : "") + problem, "bad");
-    }
-    jobs = rows().map((row) => ({ start: part(row, "start").value.trim(), end: part(row, "end").value.trim(), mode: choice("mode") }));
+    jobs = clips.map((c) => ({ start: clock(c.start), end: clock(c.end), mode: choice("mode") }));
   }
-  $("go").disabled = true;
-  $("progress").hidden = false;
+  const go = $("go");
+  go.classList.add("busy");
+  go.disabled = true;
   const failed = [];
   let lastName = "", inFolder = false, count = 0;
   for (const [i, job] of jobs.entries()) {
     const tag = jobs.length > 1 ? `Clip ${i + 1} of ${jobs.length}: ` : "";
-    $("fill").style.width = "0%";
+    progress(0);
+    $("goText").textContent = jobs.length > 1 ? `Saving ${i + 1} of ${jobs.length}` : "Saving";
     status(tag + "Starting...");
     try {
       const started = await (await post("/api/clip", { url: link(), res: Number(choice("res")), ...job })).json();
       const done = await waitFor(started.job, tag);
+      progress(100);
       save(started.job, done);
       lastName = done.name;
       inFolder = done.saved;
@@ -572,16 +780,15 @@ $("form").addEventListener("submit", async (event) => {
       failed.push((jobs.length > 1 ? `Clip ${i + 1}: ` : "") + err.message);
     }
   }
+  go.classList.remove("busy");
+  progress(0);
   update();
-  $("fill").style.width = count ? "100%" : "0%";
-  $("progress").hidden = !count;
   const where = inFolder ? " to " + (folder || "your folder") : ". Your browser is saving it";
   const what = count === 1 ? lastName : count + " files";
   if (!failed.length) status("Saved " + what + where + ".", "good");
   else status((count ? "Saved " + what + where + ". " : "") + "That did not work. " + failed.join(" "), "bad");
 });
 
-addRow();
 update();
 // A link handed over by Share or the launcher, as /?url=...
 const shared = new URLSearchParams(location.search).get("url");
