@@ -117,9 +117,11 @@ What else the page does:
 | Several clips at once | **Add another clip** adds a start and end pair. One press downloads them all, with a single lookup on YouTube |
 | Preview | **Preview** shows the first and last frame of a clip before you download it |
 | Timestamp links | A link copied with "Copy video URL at current time" fills in the start for you |
-| Whole video | Tick **Download the whole video** |
-| Vertical video | **Save as > Vertical video (9:16)** crops the middle of the picture for Reels and Shorts |
-| Sound only | **Save as > Sound only (mp3)** |
+| Instagram | Paste a post, reel or carousel link. Every photo and video shows as a tile: tap to pick, then **Save**. **Sound only** turns a reel into an mp3. Public posts only, stories need a login |
+| Link detection | The page works out what the link is as you paste it and shows only the controls that fit |
+| Whole video | Switch **Clip** to **Whole video** |
+| Vertical video | **Save as > 9:16** crops the middle of the picture for Reels and Shorts |
+| Sound only | **Save as > mp3** |
 | Save folder | Files go straight into your Downloads folder. Press **Change** to pick any other folder, and it is remembered. A phone using `--lan` gets a normal browser download instead |
 | Remembered settings | Quality and "Save as" stay as you left them |
 
@@ -203,3 +205,5 @@ python clip.py --self-test
 Only download videos you have the right to use. Clips are re-encoded at CRF 18, which is visually lossless for normal use.
 
 MIT licensed.
+
+Icons: [Keyline Icons](https://keylineicons.com), MIT license.

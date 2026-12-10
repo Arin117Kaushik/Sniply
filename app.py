@@ -96,6 +96,11 @@ def run_job(job, url, start, end, res, mode, dest, picks):
             made = [clip.whole_video(url, res, dest, say, tick, fresh, mode)]
         else:
             made = [clip.make_clip(url, start, end, res, dest, say, tick, fresh, mode)]
+        if ANDROID:
+            # Files written from Termux reach the gallery only after the next full scan. This adds them now.
+            for path in made:
+                subprocess.run(["/system/bin/am", "broadcast", "--user", "0", "-a", "android.intent.action.MEDIA_SCANNER_SCAN_FILE",
+                                "-d", "file://" + quote(str(path))], capture_output=True)
         name = made[0].name if len(made) == 1 else f"{len(made)} files"
         job.update(state="done", paths=made, name=name, percent=100)
     except Exception as err:  # a job must always end in "done" or "error", or the page waits forever
