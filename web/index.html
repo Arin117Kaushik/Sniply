@@ -68,7 +68,7 @@
   @keyframes spin { to { transform: rotate(360deg); } }
 
   /* The two site panels sit in one grid cell and slide past each other */
-  .panels { display: grid; position: relative; margin-top: 16px; }
+  .panels { display: grid; grid-template-columns: minmax(0, 1fr); position: relative; margin-top: 16px; }
   .panel { grid-area: 1 / 1; display: grid; gap: 20px; align-content: start; transition: opacity .3s, transform .45s var(--ease); }
   body[data-site="yt"] #igPanel, body[data-site="ig"] #ytPanel {
     position: absolute; inset: 0 0 auto; opacity: 0; pointer-events: none; visibility: hidden;
