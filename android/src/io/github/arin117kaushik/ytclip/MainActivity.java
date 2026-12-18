@@ -71,7 +71,19 @@ public class MainActivity extends Activity {
                 && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[] {Manifest.permission.WRITE_EXTERNAL_STORAGE}, 1);
         }
+        keepAlive();
         start();
+    }
+
+    /** A running service tells Android this app is busy, so a long download is not frozen or killed in the background. */
+    void keepAlive() {
+        Intent service = new Intent(this, KeepAliveService.class);
+        try {
+            if (Build.VERSION.SDK_INT >= 26) startForegroundService(service);
+            else startService(service);
+        } catch (RuntimeException refused) {
+            // Without it the app still works while it stays on screen.
+        }
     }
 
     @Override
@@ -118,6 +130,7 @@ public class MainActivity extends Activity {
     void startServer() throws Exception {
         YoutubeDL.getInstance().init(getApplication());
         FFmpeg.getInstance().init(getApplication());
+        updateYtDlp();
         File code = new File(getFilesDir(), "sniply");
         copyAssets(getAssets(), "sniply", code);  // every start, so an update always runs the new code
 
@@ -138,6 +151,27 @@ public class MainActivity extends Activity {
         pb.redirectErrorStream(true);
         pb.redirectOutput(new File(getFilesDir(), "server.log"));
         server = pb.start();
+    }
+
+    /**
+     * YouTube changes every few weeks and the yt-dlp bundled in the app goes stale, which makes every
+     * download route fail. This fetches the newest release (a quick no-op when already current) before
+     * the server starts, but never holds the start-up for more than 30 seconds.
+     */
+    void updateYtDlp() {
+        Thread update = new Thread(() -> {
+            try {
+                YoutubeDL.getInstance().updateYoutubeDL(getApplication(), YoutubeDL.UpdateChannel._STABLE);
+            } catch (Exception offline) {
+                // No network or GitHub is slow. The bundled copy still works for a while.
+            }
+        });
+        update.start();
+        try {
+            update.join(30000);
+        } catch (InterruptedException ignored) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     static void copyAssets(AssetManager assets, String from, File to) throws IOException {
