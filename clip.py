@@ -358,18 +358,26 @@ def whole_video(url, res, dest, say=print, tick=show_percent, info=None, mode="v
 
 
 def frame(info, at):
-    """One small JPEG of the video at `at` seconds, for previews. `info` is a resolve() result."""
+    """One small image of the video at `at` seconds, for previews. `info` is a resolve() result."""
     video = (info.get("requested_formats") or [info])[0]
-    cmd = ["ffmpeg", "-v", "error", *remote(video), "-ss", str(at), "-i", video["url"],
-           "-frames:v", "1", "-vf", "scale=-2:360", "-c:v", "mjpeg", "-f", "image2", "pipe:1"]
-    for _ in range(4):
-        done = subprocess.run(cmd, capture_output=True, **HIDDEN)
-        if done.stdout:
-            return done.stdout
-        if b"403" not in done.stderr:
-            break
-        time.sleep(2)  # fresh stream addresses answer 403 at first
-    raise RuntimeError("Could not read that frame")
+    why = b""
+    # A phone's bundled ffmpeg may lack the JPEG encoder, so PNG is the second choice.
+    for codec in ("mjpeg", "png"):
+        opts = remote(video)
+        for _ in range(4):
+            cmd = ["ffmpeg", "-v", "error", *opts, "-ss", str(at), "-i", video["url"],
+                   "-frames:v", "1", "-vf", "scale=-2:360", "-c:v", codec, "-f", "image2pipe", "pipe:1"]
+            done = subprocess.run(cmd, capture_output=True, **HIDDEN)
+            if done.stdout:
+                return done.stdout
+            why = done.stderr[-200:]
+            if b"Unrecognized option 'request_size'" in done.stderr:
+                opts = opts[2:]  # an older ffmpeg, such as the one inside the phone app
+                continue
+            if b"403" not in done.stderr:
+                break
+            time.sleep(2)  # fresh stream addresses answer 403 at first
+    raise RuntimeError("Could not read that frame: " + why.decode("utf-8", "replace").strip())
 
 
 def main():

@@ -18,7 +18,9 @@ There is also an app if you would rather not type commands:
 python app.py
 ```
 
-Paste a link, drag the two handles over the part you want, press **Download clip**.
+Paste a link, drag the two handles over the part you want, press **Download clip**. YouTube and Instagram share one page: Sniply works out which one you pasted, so there is nothing to switch.
+
+<img src="docs/sniply-desktop.png" alt="Sniply on a computer: the clip picker for a YouTube video" width="720">
 
 ## Requirements
 
@@ -165,6 +167,15 @@ The page is one HTML file in `web/` with no build step and no dependencies. The 
 ## On an Android phone
 
 Sniply is a normal Android app. It carries everything it needs inside, so there is nothing else to install.
+
+<p>
+<img src="docs/sniply-phone-start.png" alt="Sniply on a phone, waiting for a link" width="190">
+<img src="docs/sniply-phone-video.png" alt="A YouTube video loaded" width="190">
+<img src="docs/sniply-phone-trim.png" alt="Trim handles, times and quality" width="190">
+<img src="docs/sniply-phone-instagram.png" alt="An Instagram reel ready to save" width="190">
+</p>
+
+On a phone the **Download** button stays docked at the bottom, so it is always under your thumb. The pictures above are screenshots from a real phone.
 
 1. On the phone, open [Releases](https://github.com/Arin117Kaushik/ytclip/releases/latest) and download `Sniply.apk`.
 2. Open the downloaded file. Android asks once to allow installing apps from your browser or Files app: allow it, then tap **Install**.
