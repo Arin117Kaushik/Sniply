@@ -172,7 +172,6 @@ Sniply is a normal Android app. It carries everything it needs inside, so there 
 <img src="docs/sniply-phone-start.png" alt="Sniply on a phone, waiting for a link" width="190">
 <img src="docs/sniply-phone-video.png" alt="A YouTube video loaded" width="190">
 <img src="docs/sniply-phone-trim.png" alt="Trim handles, times and quality" width="190">
-<img src="docs/sniply-phone-instagram.png" alt="An Instagram reel ready to save" width="190">
 </p>
 
 On a phone the **Download** button stays docked at the bottom, so it is always under your thumb. The pictures above are screenshots from a real phone.

@@ -92,6 +92,9 @@
   .bigwave { position: absolute; z-index: 1; inset: 0; display: flex; align-items: center; justify-content: center; gap: 4px; opacity: 0; transition: opacity .35s; }
   body[data-mode="audio"] .bigwave { opacity: 1; }
   .bigwave i, .wave i { display: block; width: 3px; border-radius: 2px; background: #fff; }
+  /* one-time tip, like a video game: first load only, fades by itself, never returns */
+  .tip { position: absolute; z-index: 2; left: 50%; bottom: 14px; translate: -50% 12px; max-width: calc(100% - 24px); padding: 8px 14px; border-radius: 999px; background: #000c; box-shadow: inset 0 0 0 1px var(--accent); font-size: 14px; font-weight: 500; text-align: center; opacity: 0; pointer-events: none; transition: opacity .4s, translate .5s var(--spring); }
+  .tip.on { opacity: 1; translate: -50% 0; }
   .stamp { position: absolute; z-index: 1; right: 10px; bottom: 8px; font-size: 13px; font-variant-numeric: tabular-nums; }
   .hint { min-height: 24px; margin-top: 10px; color: var(--mute); font-size: 14px; }
   .frames { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; animation: rise .3s var(--ease); }
@@ -227,7 +230,6 @@
 <div class="wrap">
   <header class="top">
     <h1><img src="/logo.png" alt="Sniply" width="900" height="151"></h1>
-    <p class="tagline">Clip a YouTube video or save an Instagram post.</p>
   </header>
 
   <ol class="steps" id="steps" aria-label="Progress">
@@ -248,7 +250,7 @@
       </div>
       <p class="source" id="source" role="status" aria-live="polite"></p>
 
-      <div class="empty"><svg class="icon"><use href="#i-film"/></svg><b>Paste a link to start</b><span>YouTube videos get a clip picker. Instagram posts get a photo and video picker.</span></div>
+      <div class="empty"><svg class="icon"><use href="#i-film"/></svg><b>Paste a link to start</b></div>
 
       <div id="ytStage" class="ready-only">
         <div class="hero" id="hero">
@@ -257,8 +259,8 @@
           <div class="crop"></div>
           <div class="bigwave" id="bigwave"></div>
           <span class="stamp" id="stamp"></span>
+          <span class="tip" id="tip" aria-hidden="true">Drag the purple handles to choose your clip</span>
         </div>
-        <p class="hint" id="hint">Drag a purple handle to see that moment in the video.</p>
         <div class="frames" id="frames" hidden>
           <figure><img id="first" alt="First frame of this clip" width="640" height="360"><figcaption>Starts here</figcaption></figure>
           <figure><img id="last" alt="Last frame of this clip" width="640" height="360"><figcaption>Ends here</figcaption></figure>
@@ -273,7 +275,7 @@
 
     <section class="panel" aria-label="Save settings">
       <div class="lock" id="lock">
-        <div class="head2"><h2 id="title">Nothing loaded yet</h2><p id="length">Paste a link on the left to unlock these settings.</p></div>
+        <div class="head2"><h2 id="title"></h2><p id="length"></p></div>
 
         <div id="ytCtl">
           <div class="seg" id="range" style="--n:2" role="radiogroup" aria-label="What to save">
@@ -302,7 +304,7 @@
             <div class="chips" id="chips"></div>
             <div class="actions">
               <button type="button" class="btn" id="preview"><svg class="icon"><use href="#i-eye"/></svg>Check first and last frame</button>
-              <span class="note" id="note" role="status">Times: 90, 1:30 or 1:02:03</span>
+              <span class="note" id="note" role="status"></span>
             </div>
           </div></div>
 
@@ -424,8 +426,8 @@ function clearAll(focus = true) {
   body.dataset.site = "";
   $("frames").hidden = true;
   $("thumb").removeAttribute("src");
-  $("title").textContent = "Nothing loaded yet";
-  $("length").textContent = "Paste a link on the left to unlock these settings.";
+  $("title").textContent = "";
+  $("length").textContent = "";
   setChoice("range", "clip");
   source(""); status("");
   update();
@@ -583,7 +585,7 @@ for (const [handle, edge] of [[$("hStart"), "start"], [$("hEnd"), "end"]]) {
   handle.addEventListener("pointerdown", (e) => {
     e.preventDefault();
     handle.setPointerCapture(e.pointerId);
-    $("hint").textContent = "Use Check first and last frame to see exactly what the clip starts and ends on.";
+    tipDone();
     handle.onpointermove = (ev) => { moveEdge(edge, timeAt(ev.clientX)); scrubTo(clips[active][edge]); };
     handle.onpointerup = handle.onpointercancel = () => { handle.onpointermove = null; endScrub(); };
   });
@@ -617,6 +619,15 @@ for (const edge of ["start", "end"]) {
   $(edge).addEventListener("blur", () => drawTrim());
 }
 
+function showTip() {
+  let seen = false; try { seen = localStorage.getItem("sniply.tip1"); } catch {}
+  if (seen) return;
+  try { localStorage.setItem("sniply.tip1", "1"); } catch {}
+  setTimeout(() => $("tip").classList.add("on"), 700);
+  setTimeout(tipDone, 6500);
+}
+function tipDone() { $("tip").classList.remove("on"); }
+
 /* Keeps the page in step with the link and the toggles */
 function update() {
   const insta = isInsta(), whole = choice("range") === "whole";
@@ -644,7 +655,7 @@ function update() {
   if (!$("go").classList.contains("busy")) $("go").disabled = off;
   // Steps bar
   const now = phase === "busy" ? 3 : phase === "done" ? 4 : found ? 2 : 1;
-  $("step2").textContent = insta ? "Pick what to save" : "Pick the part";
+  $("step2").textContent = insta ? "Pick the part" : "Pick the part";
   document.querySelectorAll("#steps li").forEach((li) => {
     const n = Number(li.dataset.s);
     li.className = n < now ? "ok" : n === now ? "on" : "";
@@ -696,14 +707,14 @@ async function lookUp() {
       const parts = [videos && `${videos} video${videos > 1 ? "s" : ""}`, photos && `${photos} photo${photos > 1 ? "s" : ""}`].filter(Boolean);
       $("owner").textContent = `${reply.title.split(" ")[0]}: ${parts.join(" and ")}`;
       $("title").textContent = reply.title;
-      $("length").textContent = "Tap the ones you want to keep.";
+      $("length").textContent = "";
       source("Instagram post", "images");
       fillGrid(reply.items);
     } else {
       $("title").textContent = reply.title;
       $("length").textContent = reply.duration ? clock(reply.duration) + " long" : "";
       $("thumb").src = reply.thumbnail || "";
-      $("hint").textContent = "Drag a purple handle to see that moment in the video.";
+      showTip();
       source(/youtu\.?be/.test(url) ? "YouTube video" : "Video", "film");
       // A link copied "at current time" carries the moment in it. The first clip starts there.
       const at = url.match(/[?&#](?:t|start)=(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?/);
